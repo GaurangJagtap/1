@@ -1,0 +1,4025 @@
+/*
+Question 1:
+Problem Title: Emergency Ambulance Dispatch using Heuristic Search
+Problem Statement:
+A city road network is represented as a weighted, undirected graph G = (V, E), where
+vertices represent intersections with 2D GPS coordinates (xi, yi) and edges represent
+roads with travel times w(u, v) in minutes. An ambulance stationed at node S must
+reach an accident site at node G as quickly as possible. Implement A* Search. Show
+open and closed Lists after each iteration
+*/
+#include <stdio.h>
+#include <stdlib.h>
+#include <math.h>
+#include <float.h>
+
+#define MAX_V 10
+#define INF 1e9
+
+typedef struct {
+    char name[32];
+    double x, y;
+} Vertex;
+
+static double heuristic(Vertex a, Vertex b) {
+    double dx = a.x - b.x;
+    double dy = a.y - b.y;
+    /* Assuming max ambulance speed = 1.0 unit/min so Euclidean distance is admissible */
+    return sqrt(dx * dx + dy * dy);
+}
+
+static void print_lists(int n, const Vertex v[], const int in_open[], const int in_closed[],
+                        const double g[], const double f[]) {
+    printf("  OPEN   : [ ");
+    int any = 0;
+    for (int i = 0; i < n; i++) {
+        if (in_open[i]) {
+            printf("%s(g=%.2f,f=%.2f) ", v[i].name, g[i], f[i]);
+            any = 1;
+        }
+    }
+    if (!any) printf("EMPTY ");
+    printf("]\n");
+
+    printf("  CLOSED : [ ");
+    any = 0;
+    for (int i = 0; i < n; i++) {
+        if (in_closed[i]) {
+            printf("%s(g=%.2f,f=%.2f) ", v[i].name, g[i], f[i]);
+            any = 1;
+        }
+    }
+    if (!any) printf("EMPTY ");
+    printf("]\n");
+}
+
+int main(void) {
+    int n = 7;
+    Vertex vertices[MAX_V] = {
+        {"S(Station)",  0.0, 0.0},
+        {"A",           2.0, 3.0},
+        {"B",           4.0, 0.5},
+        {"C",           5.0, 4.0},
+        {"D",           7.0, 1.5},
+        {"E",           8.5, 4.5},
+        {"G(Accident)", 10.0, 3.0}
+    };
+
+    double adj[MAX_V][MAX_V];
+    for (int i = 0; i < n; i++)
+        for (int j = 0; j < n; j++)
+            adj[i][j] = (i == j) ? 0.0 : INF;
+
+    /* Undirected weighted road network (travel time in minutes >= Euclidean distance) */
+    int edges[][2] = {{0,1},{0,2},{1,2},{1,3},{2,4},{3,4},{3,5},{4,5},{4,6},{5,6}};
+    double weights[] = {4.0, 4.5, 3.5, 3.8, 3.5, 3.6, 4.0, 3.8, 4.2, 2.5};
+    int m = (int)(sizeof(edges) / sizeof(edges[0]));
+    for (int i = 0; i < m; i++) {
+        int u = edges[i][0], v = edges[i][1];
+        adj[u][v] = weights[i];
+        adj[v][u] = weights[i];
+    }
+
+    int start = 0, goal = 6;
+    double g[MAX_V], f[MAX_V];
+    int parent[MAX_V], in_open[MAX_V], in_closed[MAX_V];
+
+    for (int i = 0; i < n; i++) {
+        g[i] = INF;
+        f[i] = INF;
+        parent[i] = -1;
+        in_open[i] = 0;
+        in_closed[i] = 0;
+    }
+
+    g[start] = 0.0;
+    f[start] = heuristic(vertices[start], vertices[goal]);
+    in_open[start] = 1;
+
+    printf("=== Q1: Emergency Ambulance Dispatch (A* Search) ===\n");
+    printf("Initial State:\n");
+    print_lists(n, vertices, in_open, in_closed, g, f);
+
+    int iter = 0, found = 0;
+    while (1) {
+        int current = -1;
+        double best_f = INF;
+        for (int i = 0; i < n; i++) {
+            if (in_open[i] && f[i] < best_f) {
+                best_f = f[i];
+                current = i;
+            }
+        }
+        if (current == -1) break;
+
+        iter++;
+        in_open[current] = 0;
+        in_closed[current] = 1;
+
+        printf("\nIteration %d (Expanded: %s):\n", iter, vertices[current].name);
+        if (current == goal) {
+            print_lists(n, vertices, in_open, in_closed, g, f);
+            found = 1;
+            break;
+        }
+
+        for (int nb = 0; nb < n; nb++) {
+            if (adj[current][nb] >= INF || nb == current || in_closed[nb]) continue;
+            double tentative_g = g[current] + adj[current][nb];
+            if (!in_open[nb] || tentative_g < g[nb]) {
+                parent[nb] = current;
+                g[nb] = tentative_g;
+                f[nb] = g[nb] + heuristic(vertices[nb], vertices[goal]);
+                in_open[nb] = 1;
+            }
+        }
+        print_lists(n, vertices, in_open, in_closed, g, f);
+    }
+
+    if (found) {
+        int path[MAX_V], len = 0;
+        for (int cur = goal; cur != -1; cur = parent[cur])
+            path[len++] = cur;
+        printf("\nOptimal Ambulance Route: ");
+        for (int i = len - 1; i >= 0; i--) {
+            printf("%s%s", vertices[path[i]].name, (i > 0) ? " -> " : "");
+        }
+        printf("\nTotal Travel Time: %.2f minutes\n", g[goal]);
+    } else {
+        printf("\nNo route found from %s to %s.\n", vertices[start].name, vertices[goal].name);
+    }
+    return 0;
+}
+
+/*
+Question 2:
+Connect-3 is a two-player deterministic, zero-sum, turn-based game played on a 4 x 4
+vertical grid. Player 1 (MAX, symbol 'X') and Player 2 (MIN, symbol 'O') take turns dropping
+their pieces into one of the 4 columns. A piece falls to the lowest available empty row in
+the chosen column. The first player to align 3 of their pieces horizontally, vertically, or
+diagonally wins. If all 16 cells are filled with no winner, the game is a draw.
+*/
+#include <stdio.h>
+#include <limits.h>
+
+#define ROWS 4
+#define COLS 4
+#define MAX_DEPTH 8
+
+static void init_board(char b[ROWS][COLS]) {
+    for (int r = 0; r < ROWS; r++)
+        for (int c = 0; c < COLS; c++)
+            b[r][c] = '.';
+}
+
+static void print_board(char b[ROWS][COLS]) {
+    printf("\n");
+    for (int r = 0; r < ROWS; r++) {
+        printf("  | ");
+        for (int c = 0; c < COLS; c++)
+            printf("%c ", b[r][c]);
+        printf("|\n");
+    }
+    printf("  +---------+\n    1 2 3 4\n");
+}
+
+static int drop_piece(char b[ROWS][COLS], int col, char sym) {
+    if (col < 0 || col >= COLS) return -1;
+    for (int r = ROWS - 1; r >= 0; r--) {
+        if (b[r][col] == '.') {
+            b[r][col] = sym;
+            return r;
+        }
+    }
+    return -1;
+}
+
+static void undo_piece(char b[ROWS][COLS], int row, int col) {
+    b[row][col] = '.';
+}
+
+static int check_win(char b[ROWS][COLS], char sym) {
+    int dr[4] = {0, 1, 1, 1};
+    int dc[4] = {1, 0, 1, -1};
+    for (int r = 0; r < ROWS; r++) {
+        for (int c = 0; c < COLS; c++) {
+            if (b[r][c] != sym) continue;
+            for (int d = 0; d < 4; d++) {
+                int r1 = r + dr[d], c1 = c + dc[d];
+                int r2 = r + 2 * dr[d], c2 = c + 2 * dc[d];
+                if (r2 >= 0 && r2 < ROWS && c2 >= 0 && c2 < COLS &&
+                    b[r1][c1] == sym && b[r2][c2] == sym)
+                    return 1;
+            }
+        }
+    }
+    return 0;
+}
+
+static int is_full(char b[ROWS][COLS]) {
+    for (int c = 0; c < COLS; c++)
+        if (b[0][c] == '.') return 0;
+    return 1;
+}
+
+static int evaluate(char b[ROWS][COLS]) {
+    int score = 0;
+    int dr[4] = {0, 1, 1, 1};
+    int dc[4] = {1, 0, 1, -1};
+    for (int r = 0; r < ROWS; r++) {
+        for (int c = 0; c < COLS; c++) {
+            for (int d = 0; d < 4; d++) {
+                int r2 = r + 2 * dr[d], c2 = c + 2 * dc[d];
+                if (r2 < 0 || r2 >= ROWS || c2 < 0 || c2 >= COLS) continue;
+                int x_cnt = 0, o_cnt = 0;
+                for (int k = 0; k < 3; k++) {
+                    char ch = b[r + k * dr[d]][c + k * dc[d]];
+                    if (ch == 'X') x_cnt++;
+                    else if (ch == 'O') o_cnt++;
+                }
+                if (x_cnt > 0 && o_cnt == 0) score += (x_cnt == 2) ? 10 : 2;
+                else if (o_cnt > 0 && x_cnt == 0) score -= (o_cnt == 2) ? 10 : 2;
+            }
+        }
+    }
+    return score;
+}
+
+static int minimax(char b[ROWS][COLS], int depth, int is_max, int alpha, int beta) {
+    if (check_win(b, 'X')) return 1000 + depth;
+    if (check_win(b, 'O')) return -1000 - depth;
+    if (is_full(b) || depth == 0) return evaluate(b);
+
+    int order[COLS] = {1, 2, 0, 3};
+    if (is_max) {
+        int best = INT_MIN;
+        for (int i = 0; i < COLS; i++) {
+            int col = order[i];
+            int row = drop_piece(b, col, 'X');
+            if (row == -1) continue;
+            int val = minimax(b, depth - 1, 0, alpha, beta);
+            undo_piece(b, row, col);
+            if (val > best) best = val;
+            if (best > alpha) alpha = best;
+            if (alpha >= beta) break;
+        }
+        return best;
+    } else {
+        int best = INT_MAX;
+        for (int i = 0; i < COLS; i++) {
+            int col = order[i];
+            int row = drop_piece(b, col, 'O');
+            if (row == -1) continue;
+            int val = minimax(b, depth - 1, 1, alpha, beta);
+            undo_piece(b, row, col);
+            if (val < best) best = val;
+            if (best < beta) beta = best;
+            if (alpha >= beta) break;
+        }
+        return best;
+    }
+}
+
+static int best_ai_move(char b[ROWS][COLS], char sym) {
+    int is_max = (sym == 'X');
+    int best_col = -1;
+    int best_val = is_max ? INT_MIN : INT_MAX;
+    int order[COLS] = {1, 2, 0, 3};
+
+    for (int i = 0; i < COLS; i++) {
+        int col = order[i];
+        int row = drop_piece(b, col, sym);
+        if (row == -1) continue;
+        int val = minimax(b, MAX_DEPTH - 1, !is_max, INT_MIN, INT_MAX);
+        undo_piece(b, row, col);
+        if ((is_max && val > best_val) || (!is_max && val < best_val)) {
+            best_val = val;
+            best_col = col;
+        }
+    }
+    return best_col;
+}
+
+int main(void) {
+    char board[ROWS][COLS];
+    init_board(board);
+    int mode = 1;
+
+    printf("=== Q2: Connect-3 (4x4 Grid, MAX='X', MIN='O') ===\n");
+    printf("Select mode (1 = Human vs AI, 2 = AI vs AI): ");
+    if (scanf("%d", &mode) != 1) mode = 2;
+
+    int turn = 0; /* 0 -> Player 1 (MAX 'X'), 1 -> Player 2 (MIN 'O') */
+    print_board(board);
+
+    while (1) {
+        char sym = (turn == 0) ? 'X' : 'O';
+        int col = -1;
+
+        if (mode == 1 && turn == 1) {
+            printf("Player 2 ('O') - Enter column (1-4): ");
+            if (scanf("%d", &col) != 1) {
+                col = best_ai_move(board, sym);
+                printf("(auto-selected column %d)\n", col + 1);
+            } else {
+                col -= 1;
+            }
+            if (drop_piece(board, col, sym) == -1) {
+                printf("Invalid or full column. Try again.\n");
+                continue;
+            }
+        } else {
+            col = best_ai_move(board, sym);
+            drop_piece(board, col, sym);
+            printf("AI Player %d ('%c') drops in column %d\n", turn + 1, sym, col + 1);
+        }
+
+        print_board(board);
+
+        if (check_win(board, sym)) {
+            printf("Player %d ('%c') WINS!\n", turn + 1, sym);
+            break;
+        }
+        if (is_full(board)) {
+            printf("Game is a DRAW!\n");
+            break;
+        }
+        turn = 1 - turn;
+    }
+    return 0;
+}
+
+/*
+Question 3:
+A university campus has multiple buildings connected through corridors. Due to a fire
+emergency, students must be evacuated from a particular building to a designated safe
+assembly point.
+Develop an AI-based evacuation route finder using BFS and DFS to identify a path from
+the source building to the destination.
+Requirements:
+- Represent the campus as an undirected graph.
+- Implement BFS and DFS to find the evacuation route.
+- Display the sequence of buildings visited.
+- Compare the paths generated by BFS and DFS.
+- Identify which algorithm finds the shortest path in terms of number of edges.
+Expected output: Evacuation path and traversal sequence.
+*/
+#include <stdio.h>
+
+#define N_BLDG 8
+
+static const char *buildings[N_BLDG] = {
+    "CS_Block", "Library", "Admin", "Cafeteria",
+    "Hostel_A", "Auditorium", "Sports_Hall", "Assembly_Point"
+};
+
+static int graph3[N_BLDG][N_BLDG] = {
+    {0,1,1,0,0,0,0,0},
+    {1,0,0,1,1,0,0,0},
+    {1,0,0,0,0,1,0,0},
+    {0,1,0,0,0,1,1,0},
+    {0,1,0,0,0,0,0,1},
+    {0,0,1,1,0,0,1,0},
+    {0,0,0,1,0,1,0,1},
+    {0,0,0,0,1,0,1,0}
+};
+
+static int bfs_evac(int src, int dst, int path[], int *path_len) {
+    int visited[N_BLDG] = {0}, parent[N_BLDG];
+    int queue[N_BLDG], front = 0, rear = 0;
+    for (int i = 0; i < N_BLDG; i++) parent[i] = -1;
+
+    visited[src] = 1;
+    queue[rear++] = src;
+
+    printf("BFS Traversal Sequence: ");
+    int found = 0;
+    while (front < rear) {
+        int u = queue[front++];
+        printf("%s ", buildings[u]);
+        if (u == dst) {
+            found = 1;
+            break;
+        }
+        for (int v = 0; v < N_BLDG; v++) {
+            if (graph3[u][v] && !visited[v]) {
+                visited[v] = 1;
+                parent[v] = u;
+                queue[rear++] = v;
+            }
+        }
+    }
+    printf("\n");
+
+    if (!found) return 0;
+    int rev[N_BLDG], cnt = 0;
+    for (int c = dst; c != -1; c = parent[c]) rev[cnt++] = c;
+    *path_len = cnt;
+    for (int i = 0; i < cnt; i++) path[i] = rev[cnt - 1 - i];
+    return 1;
+}
+
+static int dfs_helper(int u, int dst, int visited[], int parent[], int *found) {
+    visited[u] = 1;
+    printf("%s ", buildings[u]);
+    if (u == dst) {
+        *found = 1;
+        return 1;
+    }
+    for (int v = 0; v < N_BLDG; v++) {
+        if (graph3[u][v] && !visited[v]) {
+            parent[v] = u;
+            if (dfs_helper(v, dst, visited, parent, found)) return 1;
+        }
+    }
+    return 0;
+}
+
+static int dfs_evac(int src, int dst, int path[], int *path_len) {
+    int visited[N_BLDG] = {0}, parent[N_BLDG], found = 0;
+    for (int i = 0; i < N_BLDG; i++) parent[i] = -1;
+
+    printf("DFS Traversal Sequence: ");
+    dfs_helper(src, dst, visited, parent, &found);
+    printf("\n");
+
+    if (!found) return 0;
+    int rev[N_BLDG], cnt = 0;
+    for (int c = dst; c != -1; c = parent[c]) rev[cnt++] = c;
+    *path_len = cnt;
+    for (int i = 0; i < cnt; i++) path[i] = rev[cnt - 1 - i];
+    return 1;
+}
+
+static void print_path3(const char *label, int path[], int len) {
+    printf("%s (%d edges): ", label, len - 1);
+    for (int i = 0; i < len; i++)
+        printf("%s%s", buildings[path[i]], (i + 1 < len) ? " -> " : "\n");
+}
+
+int main(void) {
+    int src = 0; /* CS_Block */
+    int dst = 7; /* Assembly_Point */
+    int bfs_path[N_BLDG], dfs_path[N_BLDG];
+    int bfs_len = 0, dfs_len = 0;
+
+    printf("=== Q3: University Campus Evacuation Route Finder ===\n");
+    printf("Source: %s | Destination: %s\n\n", buildings[src], buildings[dst]);
+
+    if (bfs_evac(src, dst, bfs_path, &bfs_len))
+        print_path3("BFS Evacuation Path", bfs_path, bfs_len);
+
+    printf("\n");
+    if (dfs_evac(src, dst, dfs_path, &dfs_len))
+        print_path3("DFS Evacuation Path", dfs_path, dfs_len);
+
+    printf("\n--- Comparison ---\n");
+    printf("BFS Path Edges: %d | DFS Path Edges: %d\n", bfs_len - 1, dfs_len - 1);
+    printf("Conclusion: BFS is guaranteed to find the shortest path in terms of number of edges.\n");
+    return 0;
+}
+
+/*
+Question 4:
+A delivery robot operates inside a hospital and must transport medicines from the
+pharmacy to a patient's room. The hospital consists of interconnected locations such
+as wards, corridors, lifts and reception areas.
+Implement BFS and DFS to find a route between the pharmacy and the patient's room.
+Requirements:
+- Model hospital locations as graph nodes.
+- Implement BFS and DFS.
+- Display the visited locations and final route.
+- Compare the number of nodes explored by both algorithms.
+*/
+#include <stdio.h>
+
+#define N_HOSP 8
+
+static const char *hosp_loc[N_HOSP] = {
+    "Pharmacy", "Reception", "Corridor_A", "Lift_1",
+    "ICU_Corridor", "General_Ward", "Corridor_B", "Patient_Room"
+};
+
+static int hosp_graph[N_HOSP][N_HOSP] = {
+    {0,1,1,0,0,0,0,0},
+    {1,0,0,1,0,1,0,0},
+    {1,0,0,1,1,0,0,0},
+    {0,1,1,0,0,0,1,0},
+    {0,0,1,0,0,1,0,1},
+    {0,1,0,0,1,0,1,0},
+    {0,0,0,1,0,1,0,1},
+    {0,0,0,0,1,0,1,0}
+};
+
+static int run_bfs4(int src, int dst, int *explored) {
+    int visited[N_HOSP] = {0}, parent[N_HOSP], q[N_HOSP];
+    int front = 0, rear = 0, found = 0;
+    for (int i = 0; i < N_HOSP; i++) parent[i] = -1;
+
+    visited[src] = 1;
+    q[rear++] = src;
+    *explored = 0;
+
+    printf("BFS Visited Locations: ");
+    while (front < rear) {
+        int u = q[front++];
+        (*explored)++;
+        printf("%s ", hosp_loc[u]);
+        if (u == dst) { found = 1; break; }
+        for (int v = 0; v < N_HOSP; v++) {
+            if (hosp_graph[u][v] && !visited[v]) {
+                visited[v] = 1;
+                parent[v] = u;
+                q[rear++] = v;
+            }
+        }
+    }
+    printf("\n");
+
+    if (found) {
+        int path[N_HOSP], len = 0;
+        for (int c = dst; c != -1; c = parent[c]) path[len++] = c;
+        printf("BFS Final Route (%d steps): ", len - 1);
+        for (int i = len - 1; i >= 0; i--)
+            printf("%s%s", hosp_loc[path[i]], (i > 0) ? " -> " : "\n");
+    }
+    return found;
+}
+
+static void dfs_rec4(int u, int dst, int visited[], int parent[], int *found, int *explored) {
+    visited[u] = 1;
+    (*explored)++;
+    printf("%s ", hosp_loc[u]);
+    if (u == dst) { *found = 1; return; }
+    for (int v = 0; v < N_HOSP; v++) {
+        if (hosp_graph[u][v] && !visited[v]) {
+            parent[v] = u;
+            dfs_rec4(v, dst, visited, parent, found, explored);
+            if (*found) return;
+        }
+    }
+}
+
+static int run_dfs4(int src, int dst, int *explored) {
+    int visited[N_HOSP] = {0}, parent[N_HOSP], found = 0;
+    for (int i = 0; i < N_HOSP; i++) parent[i] = -1;
+    *explored = 0;
+
+    printf("DFS Visited Locations: ");
+    dfs_rec4(src, dst, visited, parent, &found, explored);
+    printf("\n");
+
+    if (found) {
+        int path[N_HOSP], len = 0;
+        for (int c = dst; c != -1; c = parent[c]) path[len++] = c;
+        printf("DFS Final Route (%d steps): ", len - 1);
+        for (int i = len - 1; i >= 0; i--)
+            printf("%s%s", hosp_loc[path[i]], (i > 0) ? " -> " : "\n");
+    }
+    return found;
+}
+
+int main(void) {
+    int bfs_exp = 0, dfs_exp = 0;
+    printf("=== Q4: Hospital Delivery Robot Route Finder ===\n");
+    printf("Start: %s | Target: %s\n\n", hosp_loc[0], hosp_loc[7]);
+
+    run_bfs4(0, 7, &bfs_exp);
+    printf("\n");
+    run_dfs4(0, 7, &dfs_exp);
+
+    printf("\n--- Comparison ---\n");
+    printf("Nodes Explored by BFS: %d\n", bfs_exp);
+    printf("Nodes Explored by DFS: %d\n", dfs_exp);
+    return 0;
+}
+
+/*
+Question 5:
+A municipal water supply network consists of several interconnected junctions. The
+municipality wants to determine whether water can reach a particular residential area
+from the main water reservoir.
+Implement DFS and BFS to identify connectivity between the reservoir and the target
+junction.
+Requirements:
+- Represent junctions and pipelines as a graph.
+- Check whether a path exists.
+- Display the path and visited junctions.
+- Identify unreachable junctions.
+*/
+#include <stdio.h>
+
+#define N_JUNC 9
+
+static const char *junctions[N_JUNC] = {
+    "Main_Reservoir", "Pump_Station", "Junction_A", "Junction_B",
+    "Residential_North", "Residential_Target", "Valve_C",
+    "Isolated_Area_1", "Isolated_Area_2"
+};
+
+static int pipes[N_JUNC][N_JUNC] = {
+    {0,1,1,0,0,0,0,0,0},
+    {1,0,0,1,0,0,0,0,0},
+    {1,0,0,1,1,0,0,0,0},
+    {0,1,1,0,0,1,1,0,0},
+    {0,0,1,0,0,0,0,0,0},
+    {0,0,0,1,0,0,1,0,0},
+    {0,0,0,1,0,1,0,0,0},
+    {0,0,0,0,0,0,0,0,1},
+    {0,0,0,0,0,0,0,1,0}
+};
+
+static void water_bfs(int src, int target) {
+    int visited[N_JUNC] = {0}, parent[N_JUNC], q[N_JUNC];
+    int front = 0, rear = 0;
+    for (int i = 0; i < N_JUNC; i++) parent[i] = -1;
+
+    visited[src] = 1;
+    q[rear++] = src;
+
+    printf("BFS Visited Junctions: ");
+    while (front < rear) {
+        int u = q[front++];
+        printf("%s ", junctions[u]);
+        for (int v = 0; v < N_JUNC; v++) {
+            if (pipes[u][v] && !visited[v]) {
+                visited[v] = 1;
+                parent[v] = u;
+                q[rear++] = v;
+            }
+        }
+    }
+    printf("\n");
+
+    if (visited[target]) {
+        int path[N_JUNC], len = 0;
+        for (int c = target; c != -1; c = parent[c]) path[len++] = c;
+        printf("BFS Path Exists! Route: ");
+        for (int i = len - 1; i >= 0; i--)
+            printf("%s%s", junctions[path[i]], (i > 0) ? " -> " : "\n");
+    } else {
+        printf("BFS: No path exists to %s.\n", junctions[target]);
+    }
+
+    printf("Unreachable Junctions from %s: ", junctions[src]);
+    int any = 0;
+    for (int i = 0; i < N_JUNC; i++) {
+        if (!visited[i]) {
+            printf("%s ", junctions[i]);
+            any = 1;
+        }
+    }
+    if (!any) printf("None");
+    printf("\n");
+}
+
+static void dfs_visit5(int u, int visited[], int parent[]) {
+    visited[u] = 1;
+    printf("%s ", junctions[u]);
+    for (int v = 0; v < N_JUNC; v++) {
+        if (pipes[u][v] && !visited[v]) {
+            parent[v] = u;
+            dfs_visit5(v, visited, parent);
+        }
+    }
+}
+
+static void water_dfs(int src, int target) {
+    int visited[N_JUNC] = {0}, parent[N_JUNC];
+    for (int i = 0; i < N_JUNC; i++) parent[i] = -1;
+
+    printf("DFS Visited Junctions: ");
+    dfs_visit5(src, visited, parent);
+    printf("\n");
+
+    if (visited[target]) {
+        int path[N_JUNC], len = 0;
+        for (int c = target; c != -1; c = parent[c]) path[len++] = c;
+        printf("DFS Path Exists! Route: ");
+        for (int i = len - 1; i >= 0; i--)
+            printf("%s%s", junctions[path[i]], (i > 0) ? " -> " : "\n");
+    } else {
+        printf("DFS: No path exists to %s.\n", junctions[target]);
+    }
+}
+
+int main(void) {
+    int reservoir = 0, target = 5;
+    printf("=== Q5: Municipal Water Supply Network Connectivity ===\n");
+    printf("Source: %s | Target: %s\n\n", junctions[reservoir], junctions[target]);
+
+    water_dfs(reservoir, target);
+    printf("\n");
+    water_bfs(reservoir, target);
+    return 0;
+}
+
+/*
+Question 6:
+A smart city navigation system must find the optimal route between a source location
+and a destination. Several roads connect different locations, and each road has a
+specific travel distance. The system also has estimated straight-line distances from
+each location to the destination.
+Implement the A* search algorithm to determine the optimal route. Show open and
+closed Lists after each iteration
+*/
+#include <stdio.h>
+
+#define MAX_LOC 7
+#define INF6 1e9
+
+static const char *loc_names[MAX_LOC] = {
+    "Source_Hub", "Tech_Park", "Central_Mall", "Metro_Station",
+    "University", "City_Hospital", "Destination"
+};
+
+/* Admissible straight-line heuristic estimates to Destination */
+static double h_est[MAX_LOC] = {14.0, 10.0, 9.0, 6.0, 5.0, 3.0, 0.0};
+
+static void show_open_closed(int n, const int open[], const int closed[],
+                             const double g[], const double f[]) {
+    printf("  OPEN   : [ ");
+    int empty = 1;
+    for (int i = 0; i < n; i++) {
+        if (open[i]) {
+            printf("%s(g=%.1f,h=%.1f,f=%.1f) ", loc_names[i], g[i], h_est[i], f[i]);
+            empty = 0;
+        }
+    }
+    if (empty) printf("EMPTY ");
+    printf("]\n");
+
+    printf("  CLOSED : [ ");
+    empty = 1;
+    for (int i = 0; i < n; i++) {
+        if (closed[i]) {
+            printf("%s(g=%.1f,f=%.1f) ", loc_names[i], g[i], f[i]);
+            empty = 0;
+        }
+    }
+    if (empty) printf("EMPTY ");
+    printf("]\n");
+}
+
+int main(void) {
+    double dist[MAX_LOC][MAX_LOC];
+    for (int i = 0; i < MAX_LOC; i++)
+        for (int j = 0; j < MAX_LOC; j++)
+            dist[i][j] = (i == j) ? 0.0 : INF6;
+
+    int roads[][2] = {{0,1},{0,2},{1,3},{2,3},{2,4},{3,5},{4,5},{4,6},{5,6}};
+    double len[]   = { 5.0,  6.0,  5.0,  4.0,  6.0,  4.0,  3.0,  6.0,  3.5};
+    int e = (int)(sizeof(roads) / sizeof(roads[0]));
+    for (int i = 0; i < e; i++) {
+        dist[roads[i][0]][roads[i][1]] = len[i];
+        dist[roads[i][1]][roads[i][0]] = len[i];
+    }
+
+    int start = 0, goal = 6;
+    double g[MAX_LOC], f[MAX_LOC];
+    int parent[MAX_LOC], open[MAX_LOC], closed[MAX_LOC];
+
+    for (int i = 0; i < MAX_LOC; i++) {
+        g[i] = INF6; f[i] = INF6;
+        parent[i] = -1; open[i] = 0; closed[i] = 0;
+    }
+
+    g[start] = 0.0;
+    f[start] = h_est[start];
+    open[start] = 1;
+
+    printf("=== Q6: Smart City Navigation System (A* Search) ===\n");
+    printf("Initial State:\n");
+    show_open_closed(MAX_LOC, open, closed, g, f);
+
+    int iter = 0, found = 0;
+    while (1) {
+        int cur = -1;
+        double best_f = INF6;
+        for (int i = 0; i < MAX_LOC; i++) {
+            if (open[i] && f[i] < best_f) {
+                best_f = f[i];
+                cur = i;
+            }
+        }
+        if (cur == -1) break;
+
+        iter++;
+        open[cur] = 0;
+        closed[cur] = 1;
+        printf("\nIteration %d (Expanded: %s):\n", iter, loc_names[cur]);
+
+        if (cur == goal) {
+            show_open_closed(MAX_LOC, open, closed, g, f);
+            found = 1;
+            break;
+        }
+
+        for (int nb = 0; nb < MAX_LOC; nb++) {
+            if (dist[cur][nb] >= INF6 || nb == cur || closed[nb]) continue;
+            double tg = g[cur] + dist[cur][nb];
+            if (!open[nb] || tg < g[nb]) {
+                parent[nb] = cur;
+                g[nb] = tg;
+                f[nb] = g[nb] + h_est[nb];
+                open[nb] = 1;
+            }
+        }
+        show_open_closed(MAX_LOC, open, closed, g, f);
+    }
+
+    if (found) {
+        int path[MAX_LOC], plen = 0;
+        for (int c = goal; c != -1; c = parent[c]) path[plen++] = c;
+        printf("\nOptimal Smart City Route: ");
+        for (int i = plen - 1; i >= 0; i--)
+            printf("%s%s", loc_names[path[i]], (i > 0) ? " -> " : "");
+        printf("\nTotal Travel Distance: %.2f km\n", g[goal]);
+    }
+    return 0;
+}
+
+/*
+Question 20:
+A logistics company has five delivery vehicles and ten delivery locations. Each vehicle
+has a limited carrying capacity, and certain delivery locations have time restrictions.
+Develop and implement CSP-based delivery assignment system.
+Requirements:
+- Define delivery locations as variables.
+- Define vehicles as domains.
+- Ensure vehicle capacity constraints are satisfied.
+- Ensure delivery time restrictions are followed.
+- Generate a valid vehicle-to-delivery assignment.
+*/
+#include <stdio.h>
+
+#define N_LOCS 10
+#define N_VEHS 5
+
+typedef struct {
+    const char *name;
+    int load_kg;
+    int earliest_hr;
+    int latest_hr;
+} Location;
+
+typedef struct {
+    const char *name;
+    int capacity_kg;
+    int avail_start_hr;
+    int avail_end_hr;
+    int max_stops;
+} Vehicle;
+
+static Location locs[N_LOCS] = {
+    {"Loc_1(Downtown)",   18,  8, 12},
+    {"Loc_2(TechPark)",   25,  9, 13},
+    {"Loc_3(Harbor)",     30, 10, 16},
+    {"Loc_4(Suburb_N)",   15,  8, 11},
+    {"Loc_5(Market)",     22, 12, 17},
+    {"Loc_6(Hospital)",   12,  7, 10},
+    {"Loc_7(Airport)",    28, 13, 18},
+    {"Loc_8(University)", 20,  9, 15},
+    {"Loc_9(Mall)",       16, 11, 16},
+    {"Loc_10(Industrial)",35, 14, 19}
+};
+
+static Vehicle vehs[N_VEHS] = {
+    {"Van_A",   50,  7, 13, 3},
+    {"Van_B",   55,  8, 16, 3},
+    {"Truck_C", 65, 10, 19, 3},
+    {"Van_D",   45,  7, 12, 2},
+    {"Truck_E", 60, 11, 18, 3}
+};
+
+static int assignment[N_LOCS];
+static int veh_load[N_VEHS];
+static int veh_stops[N_VEHS];
+
+static int is_consistent(int loc_idx, int v_idx) {
+    if (veh_load[v_idx] + locs[loc_idx].load_kg > vehs[v_idx].capacity_kg)
+        return 0;
+    if (veh_stops[v_idx] + 1 > vehs[v_idx].max_stops)
+        return 0;
+    /* Overlap between vehicle operating window and location delivery window */
+    int start = (locs[loc_idx].earliest_hr > vehs[v_idx].avail_start_hr)
+                    ? locs[loc_idx].earliest_hr : vehs[v_idx].avail_start_hr;
+    int end   = (locs[loc_idx].latest_hr < vehs[v_idx].avail_end_hr)
+                    ? locs[loc_idx].latest_hr : vehs[v_idx].avail_end_hr;
+    if (start > end) return 0;
+    return 1;
+}
+
+static int solve_csp20(int loc_idx) {
+    if (loc_idx == N_LOCS) return 1;
+
+    for (int v = 0; v < N_VEHS; v++) {
+        if (is_consistent(loc_idx, v)) {
+            assignment[loc_idx] = v;
+            veh_load[v] += locs[loc_idx].load_kg;
+            veh_stops[v]++;
+
+            if (solve_csp20(loc_idx + 1)) return 1;
+
+            veh_load[v] -= locs[loc_idx].load_kg;
+            veh_stops[v]--;
+            assignment[loc_idx] = -1;
+        }
+    }
+    return 0;
+}
+
+int main(void) {
+    for (int i = 0; i < N_LOCS; i++) assignment[i] = -1;
+    for (int v = 0; v < N_VEHS; v++) { veh_load[v] = 0; veh_stops[v] = 0; }
+
+    printf("=== Q20: CSP-Based Delivery Vehicle Assignment ===\n");
+    if (solve_csp20(0)) {
+        printf("Valid Vehicle-to-Delivery Assignment Found:\n\n");
+        for (int i = 0; i < N_LOCS; i++) {
+            int v = assignment[i];
+            printf("  %-18s (Load:%2dkg, Window:%02d:00-%02d:00) -> %-8s (Veh Window:%02d:00-%02d:00)\n",
+                   locs[i].name, locs[i].load_kg, locs[i].earliest_hr, locs[i].latest_hr,
+                   vehs[v].name, vehs[v].avail_start_hr, vehs[v].avail_end_hr);
+        }
+        printf("\nVehicle Utilization Summary:\n");
+        for (int v = 0; v < N_VEHS; v++) {
+            printf("  %-8s: Stops = %d/%d, Load = %2d/%2d kg\n",
+                   vehs[v].name, veh_stops[v], vehs[v].max_stops, veh_load[v], vehs[v].capacity_kg);
+        }
+    } else {
+        printf("No valid delivery assignment satisfies all constraints.\n");
+    }
+    return 0;
+}
+
+/*
+Question 21:
+A university needs to form student project groups based on students' skills and project
+requirements.
+Each project requires specific skills, and students can participate in only one project.
+Develop a CSP-based project allocation system.
+Requirements:
+- Define projects as variables.
+- Define eligible student groups as domains.
+- Ensure that every project receives the required skills.
+- Ensure that no student is assigned to multiple projects.
+- Generate a valid project allocation.
+*/
+#include <stdio.h>
+
+#define N_PROJ 4
+#define N_STUD 8
+#define MAX_CAND_GROUPS 28 /* C(8,2) = 28 pairs */
+
+/* Skill bitmasks: bit0=AI, bit1=Web, bit2=DB, bit3=Embedded */
+#define SK_AI  1
+#define SK_WEB 2
+#define SK_DB  4
+#define SK_EMB 8
+
+static const char *proj_names[N_PROJ] = {
+    "P1_SmartChatbot", "P2_HealthPortal", "P3_IoTRobot", "P4_DataAnalytics"
+};
+static int proj_req_skills[N_PROJ] = {
+    SK_AI | SK_WEB,
+    SK_WEB | SK_DB,
+    SK_AI | SK_EMB,
+    SK_AI | SK_DB
+};
+
+static const char *stud_names[N_STUD] = {
+    "Alice", "Bob", "Charlie", "Diana", "Ethan", "Fiona", "George", "Hannah"
+};
+static int stud_skills[N_STUD] = {
+    SK_AI | SK_DB,   /* Alice */
+    SK_WEB | SK_DB,  /* Bob */
+    SK_AI | SK_EMB,  /* Charlie */
+    SK_WEB,          /* Diana */
+    SK_EMB | SK_DB,  /* Ethan */
+    SK_AI,           /* Fiona */
+    SK_WEB | SK_EMB, /* George */
+    SK_DB | SK_AI    /* Hannah */
+};
+
+typedef struct {
+    int s1, s2;
+} Group;
+
+static Group domain[N_PROJ][MAX_CAND_GROUPS];
+static int dom_size[N_PROJ];
+static int stud_used[N_STUD];
+static Group assigned_group[N_PROJ];
+
+static void print_skills(int mask) {
+    if (mask & SK_AI)  printf("AI ");
+    if (mask & SK_WEB) printf("Web ");
+    if (mask & SK_DB)  printf("DB ");
+    if (mask & SK_EMB) printf("Embedded ");
+}
+
+static void build_domains(void) {
+    for (int p = 0; p < N_PROJ; p++) {
+        dom_size[p] = 0;
+        for (int i = 0; i < N_STUD; i++) {
+            for (int j = i + 1; j < N_STUD; j++) {
+                int combined = stud_skills[i] | stud_skills[j];
+                if ((combined & proj_req_skills[p]) == proj_req_skills[p]) {
+                    domain[p][dom_size[p]].s1 = i;
+                    domain[p][dom_size[p]].s2 = j;
+                    dom_size[p]++;
+                }
+            }
+        }
+    }
+}
+
+static int solve_projects(int p) {
+    if (p == N_PROJ) return 1;
+    for (int k = 0; k < dom_size[p]; k++) {
+        int s1 = domain[p][k].s1;
+        int s2 = domain[p][k].s2;
+        if (!stud_used[s1] && !stud_used[s2]) {
+            stud_used[s1] = stud_used[s2] = 1;
+            assigned_group[p] = domain[p][k];
+            if (solve_projects(p + 1)) return 1;
+            stud_used[s1] = stud_used[s2] = 0;
+        }
+    }
+    return 0;
+}
+
+int main(void) {
+    build_domains();
+    for (int i = 0; i < N_STUD; i++) stud_used[i] = 0;
+
+    printf("=== Q21: CSP-Based Student Project Group Allocation ===\n");
+    if (solve_projects(0)) {
+        printf("Valid Project Group Allocation Found:\n\n");
+        for (int p = 0; p < N_PROJ; p++) {
+            int s1 = assigned_group[p].s1, s2 = assigned_group[p].s2;
+            printf("  %-16s | Required: [", proj_names[p]);
+            print_skills(proj_req_skills[p]);
+            printf("] -> Group: (%s, %s) | Covered: [", stud_names[s1], stud_names[s2]);
+            print_skills(stud_skills[s1] | stud_skills[s2]);
+            printf("]\n");
+        }
+    } else {
+        printf("No valid disjoint project allocation found.\n");
+    }
+    return 0;
+}
+
+/*
+Question 22:
+Implement N-Queens problem using CSP
+*/
+#include <stdio.h>
+#include <stdlib.h>
+
+#define NQ 8
+
+static int queen_col[NQ]; /* queen_col[row] = column of queen in 'row' */
+
+static int is_safe(int row, int col) {
+    for (int r = 0; r < row; r++) {
+        int c = queen_col[r];
+        if (c == col || abs(r - row) == abs(c - col))
+            return 0;
+    }
+    return 1;
+}
+
+/* Forward checking: verify every remaining row has at least one legal column */
+static int forward_check(int next_row) {
+    for (int r = next_row; r < NQ; r++) {
+        int has_valid = 0;
+        for (int c = 0; c < NQ; c++) {
+            if (is_safe(r, c)) {
+                has_valid = 1;
+                break;
+            }
+        }
+        if (!has_valid) return 0;
+    }
+    return 1;
+}
+
+static int solve_nqueens(int row) {
+    if (row == NQ) return 1;
+
+    for (int col = 0; col < NQ; col++) {
+        if (is_safe(row, col)) {
+            queen_col[row] = col;
+            if (forward_check(row + 1) && solve_nqueens(row + 1))
+                return 1;
+            queen_col[row] = -1;
+        }
+    }
+    return 0;
+}
+
+int main(void) {
+    for (int i = 0; i < NQ; i++) queen_col[i] = -1;
+
+    printf("=== Q22: %d-Queens Problem using CSP (Backtracking + Forward Checking) ===\n", NQ);
+    if (solve_nqueens(0)) {
+        printf("Solution Found (Row -> Column): ");
+        for (int r = 0; r < NQ; r++)
+            printf("(%d,%d) ", r + 1, queen_col[r] + 1);
+        printf("\n\nChessboard:\n");
+        for (int r = 0; r < NQ; r++) {
+            printf("  ");
+            for (int c = 0; c < NQ; c++)
+                printf("%c ", (queen_col[r] == c) ? 'Q' : '.');
+            printf("\n");
+        }
+    } else {
+        printf("No solution exists for %d-Queens.\n", NQ);
+    }
+    return 0;
+}
+
+/*
+Question 23:
+A logistics company has to deliver packages to 10 different customer locations from a
+central warehouse. The delivery vehicle must visit every customer exactly once and
+return to the warehouse. The objective is to minimize the total travelling distance.
+Develop a Genetic Algorithm to determine the optimal delivery route.
+Requirements:
+- Represent each chromosome as a permutation of customer locations.
+- Generate an initial population of random routes.
+- Define fitness based on total travelling distance.
+- Implement selection, crossover and mutation.
+- Use an appropriate permutation-based crossover operator.
+- Display the best route and minimum distance.
+- Plot the improvement in fitness over generations.
+Expected output: Optimized delivery route and total distance.
+*/
+#include <stdio.h>
+#include <stdlib.h>
+#include <math.h>
+
+#define N_CUST 10
+#define POP_SIZE 80
+#define GENERATIONS 200
+#define MUT_RATE 0.15
+
+typedef struct {
+    int gene[N_CUST];
+    double dist;
+    double fitness;
+} Individual;
+
+static double coords[N_CUST + 1][2] = {
+    {50.0, 50.0}, /* 0: Central Warehouse */
+    {15.0, 75.0}, {25.0, 20.0}, {40.0, 85.0}, {70.0, 90.0}, {85.0, 65.0},
+    {90.0, 30.0}, {65.0, 15.0}, {40.0, 35.0}, {20.0, 55.0}, {55.0, 70.0}
+};
+static double dist_mat[N_CUST + 1][N_CUST + 1];
+
+static double rand01(void) {
+    return (double)rand() / (double)RAND_MAX;
+}
+
+static void init_distances(void) {
+    for (int i = 0; i <= N_CUST; i++) {
+        for (int j = 0; j <= N_CUST; j++) {
+            double dx = coords[i][0] - coords[j][0];
+            double dy = coords[i][1] - coords[j][1];
+            dist_mat[i][j] = sqrt(dx * dx + dy * dy);
+        }
+    }
+}
+
+static void eval_ind(Individual *ind) {
+    double total = dist_mat[0][ind->gene[0]];
+    for (int i = 0; i < N_CUST - 1; i++)
+        total += dist_mat[ind->gene[i]][ind->gene[i + 1]];
+    total += dist_mat[ind->gene[N_CUST - 1]][0];
+    ind->dist = total;
+    ind->fitness = 1000.0 / (total + 1e-6);
+}
+
+static void random_perm(int g[N_CUST]) {
+    for (int i = 0; i < N_CUST; i++) g[i] = i + 1;
+    for (int i = N_CUST - 1; i > 0; i--) {
+        int j = rand() % (i + 1);
+        int tmp = g[i]; g[i] = g[j]; g[j] = tmp;
+    }
+}
+
+static int tournament(const Individual pop[]) {
+    int best = rand() % POP_SIZE;
+    for (int k = 1; k < 4; k++) {
+        int c = rand() % POP_SIZE;
+        if (pop[c].fitness > pop[best].fitness) best = c;
+    }
+    return best;
+}
+
+/* Order Crossover (OX1) for permutations */
+static void order_crossover(const int p1[], const int p2[], int child[]) {
+    int l = rand() % N_CUST;
+    int r = rand() % N_CUST;
+    if (l > r) { int t = l; l = r; r = t; }
+
+    int used[N_CUST + 1] = {0};
+    for (int i = 0; i < N_CUST; i++) child[i] = -1;
+    for (int i = l; i <= r; i++) {
+        child[i] = p1[i];
+        used[p1[i]] = 1;
+    }
+    int pos = (r + 1) % N_CUST;
+    for (int i = 0; i < N_CUST; i++) {
+        int val = p2[(r + 1 + i) % N_CUST];
+        if (!used[val]) {
+            child[pos] = val;
+            used[val] = 1;
+            pos = (pos + 1) % N_CUST;
+        }
+    }
+}
+
+static void mutate_swap(int g[]) {
+    if (rand01() < MUT_RATE) {
+        int a = rand() % N_CUST;
+        int b = rand() % N_CUST;
+        int t = g[a]; g[a] = g[b]; g[b] = t;
+    }
+}
+
+int main(void) {
+    srand(42);
+    init_distances();
+
+    Individual pop[POP_SIZE], next_pop[POP_SIZE];
+    for (int i = 0; i < POP_SIZE; i++) {
+        random_perm(pop[i].gene);
+        eval_ind(&pop[i]);
+    }
+
+    printf("=== Q23: Logistics Delivery Route Optimization (Genetic Algorithm) ===\n");
+    printf("Fitness / Distance Improvement Over Generations:\n");
+
+    Individual global_best = pop[0];
+    for (int gen = 0; gen < GENERATIONS; gen++) {
+        int best_idx = 0;
+        for (int i = 1; i < POP_SIZE; i++)
+            if (pop[i].fitness > pop[best_idx].fitness) best_idx = i;
+
+        if (pop[best_idx].dist < global_best.dist)
+            global_best = pop[best_idx];
+
+        if (gen % 20 == 0 || gen == GENERATIONS - 1) {
+            int bars = (int)(global_best.fitness * 8.0);
+            if (bars > 40) bars = 40;
+            printf("  Gen %3d | Best Dist: %6.2f | Fitness: %.4f | ",
+                   gen, global_best.dist, global_best.fitness);
+            for (int b = 0; b < bars; b++) putchar('#');
+            putchar('\n');
+        }
+
+        next_pop[0] = pop[best_idx]; /* Elitism */
+        for (int i = 1; i < POP_SIZE; i++) {
+            int p1 = tournament(pop);
+            int p2 = tournament(pop);
+            order_crossover(pop[p1].gene, pop[p2].gene, next_pop[i].gene);
+            mutate_swap(next_pop[i].gene);
+            eval_ind(&next_pop[i]);
+        }
+        for (int i = 0; i < POP_SIZE; i++) pop[i] = next_pop[i];
+    }
+
+    printf("\nOptimal Delivery Route:\n  Warehouse(0) -> ");
+    for (int i = 0; i < N_CUST; i++) printf("C%d -> ", global_best.gene[i]);
+    printf("Warehouse(0)\n");
+    printf("Minimum Total Travelling Distance: %.2f units\n", global_best.dist);
+    return 0;
+}
+
+/*
+Question 24:
+An IT company has 8 employees and 8 software development tasks. Each employee
+has a different skill level, and each task has a specific skill requirement. The company
+wants to assign one task to each employee such that the overall productivity is
+maximized.
+Develop a Genetic Algorithm to find the optimal employee-task assignment.
+Requirements:
+- Represent each chromosome as an employee-task assignment.
+- Define a fitness function based on employee-task compatibility.
+- Apply selection, crossover and mutation.
+- Ensure that every task is assigned to exactly one employee.
+- Identify the assignment with maximum productivity.
+Expected output: Optimal employee-task allocation and total productivity score.
+*/
+#include <stdio.h>
+#include <stdlib.h>
+
+#define N_EMP 8
+#define POP24 60
+#define GEN24 150
+
+static const char *emp_names[N_EMP] = {
+    "Emp_1", "Emp_2", "Emp_3", "Emp_4", "Emp_5", "Emp_6", "Emp_7", "Emp_8"
+};
+static const char *task_names[N_EMP] = {
+    "T1_Backend", "T2_Frontend", "T3_Database", "T4_AI_Model",
+    "T5_DevOps", "T6_Testing", "T7_Security", "T8_UI_UX"
+};
+
+/* Compatibility / productivity score matrix [employee][task] */
+static int prod[N_EMP][N_EMP] = {
+    {85, 60, 72, 90, 55, 65, 70, 50},
+    {62, 92, 58, 64, 50, 75, 55, 88},
+    {78, 55, 95, 70, 68, 60, 74, 48},
+    {88, 65, 70, 96, 60, 58, 82, 52},
+    {70, 50, 66, 62, 94, 72, 85, 45},
+    {58, 76, 64, 55, 70, 91, 68, 74},
+    {74, 52, 68, 80, 86, 64, 93, 49},
+    {55, 89, 60, 58, 52, 78, 61, 95}
+};
+
+typedef struct {
+    int task[N_EMP]; /* task[e] = assigned task for employee e (permutation) */
+    int score;
+} Assign;
+
+static void eval24(Assign *a) {
+    int s = 0;
+    for (int e = 0; e < N_EMP; e++)
+        s += prod[e][a->task[e]];
+    a->score = s;
+}
+
+static void ox_cross24(const int p1[], const int p2[], int ch[]) {
+    int l = rand() % N_EMP, r = rand() % N_EMP;
+    if (l > r) { int t = l; l = r; r = t; }
+    int used[N_EMP] = {0};
+    for (int i = 0; i < N_EMP; i++) ch[i] = -1;
+    for (int i = l; i <= r; i++) { ch[i] = p1[i]; used[p1[i]] = 1; }
+    int pos = (r + 1) % N_EMP;
+    for (int i = 0; i < N_EMP; i++) {
+        int val = p2[(r + 1 + i) % N_EMP];
+        if (!used[val]) {
+            ch[pos] = val;
+            used[val] = 1;
+            pos = (pos + 1) % N_EMP;
+        }
+    }
+}
+
+int main(void) {
+    srand(17);
+    Assign pop[POP24], next_pop[POP24];
+
+    for (int i = 0; i < POP24; i++) {
+        for (int e = 0; e < N_EMP; e++) pop[i].task[e] = e;
+        for (int e = N_EMP - 1; e > 0; e--) {
+            int j = rand() % (e + 1);
+            int t = pop[i].task[e]; pop[i].task[e] = pop[i].task[j]; pop[i].task[j] = t;
+        }
+        eval24(&pop[i]);
+    }
+
+    Assign best = pop[0];
+    for (int g = 0; g < GEN24; g++) {
+        int b = 0;
+        for (int i = 1; i < POP24; i++)
+            if (pop[i].score > pop[b].score) b = i;
+        if (pop[b].score > best.score) best = pop[b];
+
+        next_pop[0] = pop[b];
+        for (int i = 1; i < POP24; i++) {
+            int p1 = rand() % POP24, p2 = rand() % POP24;
+            for (int k = 0; k < 2; k++) {
+                int c = rand() % POP24;
+                if (pop[c].score > pop[p1].score) p1 = c;
+                c = rand() % POP24;
+                if (pop[c].score > pop[p2].score) p2 = c;
+            }
+            ox_cross24(pop[p1].task, pop[p2].task, next_pop[i].task);
+            if ((double)rand() / RAND_MAX < 0.20) {
+                int a = rand() % N_EMP, b2 = rand() % N_EMP;
+                int t = next_pop[i].task[a];
+                next_pop[i].task[a] = next_pop[i].task[b2];
+                next_pop[i].task[b2] = t;
+            }
+            eval24(&next_pop[i]);
+        }
+        for (int i = 0; i < POP24; i++) pop[i] = next_pop[i];
+    }
+
+    printf("=== Q24: Optimal Employee-Task Assignment (Genetic Algorithm) ===\n\n");
+    for (int e = 0; e < N_EMP; e++) {
+        int t = best.task[e];
+        printf("  %-6s -> %-12s (Productivity Score: %d)\n",
+               emp_names[e], task_names[t], prod[e][t]);
+    }
+    printf("\nMaximum Total Productivity Score: %d\n", best.score);
+    return 0;
+}
+
+/*
+Question 25:
+A university needs to schedule examinations for 10 subjects across five days with three
+available time slots per day.
+Some subjects have common students, and therefore they cannot be scheduled
+simultaneously. The objective is to minimize examination conflicts and distribute
+examinations efficiently.
+Develop a Genetic Algorithm for examination timetable optimization.
+Requirements:
+- Represent each chromosome as a timetable.
+- Define a fitness function that penalizes examination conflicts.
+- Apply selection, crossover and mutation.
+- Ensure that conflicting subjects are not scheduled simultaneously.
+- Display the optimized timetable and fitness score.
+Expected output: Conflict-free or minimum-conflict examination timetable.
+*/
+#include <stdio.h>
+#include <stdlib.h>
+
+#define N_SUBJ 10
+#define N_DAYS 5
+#define SLOTS_PER_DAY 3
+#define TOTAL_SLOTS (N_DAYS * SLOTS_PER_DAY)
+#define POP25 80
+#define GEN25 250
+
+static const char *subj_names[N_SUBJ] = {
+    "AI", "CN", "DBMS", "OS", "ML", "DSA", "SE", "TOC", "Cloud", "CyberSec"
+};
+
+/* Common-student conflict matrix: 1 if subjects share students */
+static int conflict[N_SUBJ][N_SUBJ] = {
+    {0,1,1,0,1,0,0,0,0,0},
+    {1,0,0,1,0,1,0,0,1,0},
+    {1,0,0,1,1,1,1,0,0,0},
+    {0,1,1,0,0,1,0,1,0,0},
+    {1,0,1,0,0,0,1,0,1,1},
+    {0,1,1,1,0,0,1,1,0,0},
+    {0,0,1,0,1,1,0,0,1,0},
+    {0,0,0,1,0,1,0,0,0,1},
+    {0,1,0,0,1,0,1,0,0,1},
+    {0,0,0,0,1,0,0,1,1,0}
+};
+
+typedef struct {
+    int slot[N_SUBJ]; /* 0..14 */
+    int hard_conflicts;
+    int day_spread_penalty;
+    double fitness;
+} Timetable;
+
+static void eval25(Timetable *t) {
+    int hard = 0, spread_pen = 0;
+    int day_count[N_DAYS] = {0};
+
+    for (int i = 0; i < N_SUBJ; i++) {
+        day_count[t->slot[i] / SLOTS_PER_DAY]++;
+        for (int j = i + 1; j < N_SUBJ; j++) {
+            if (conflict[i][j]) {
+                if (t->slot[i] == t->slot[j]) hard++;
+                else if (t->slot[i] / SLOTS_PER_DAY == t->slot[j] / SLOTS_PER_DAY)
+                    spread_pen++; /* prefer conflicting exams on different days too */
+            }
+        }
+    }
+    /* Penalize days with >2 exams for balanced distribution */
+    for (int d = 0; d < N_DAYS; d++)
+        if (day_count[d] > 2) spread_pen += (day_count[d] - 2) * 2;
+
+    t->hard_conflicts = hard;
+    t->day_spread_penalty = spread_pen;
+    t->fitness = 1000.0 / (1.0 + 100.0 * hard + spread_pen);
+}
+
+int main(void) {
+    srand(25);
+    Timetable pop[POP25], next_pop[POP25];
+
+    for (int i = 0; i < POP25; i++) {
+        for (int s = 0; s < N_SUBJ; s++) pop[i].slot[s] = rand() % TOTAL_SLOTS;
+        eval25(&pop[i]);
+    }
+
+    Timetable best = pop[0];
+    for (int g = 0; g < GEN25; g++) {
+        int b = 0;
+        for (int i = 1; i < POP25; i++)
+            if (pop[i].fitness > pop[b].fitness) b = i;
+        if (pop[b].fitness > best.fitness) best = pop[b];
+
+        next_pop[0] = pop[b];
+        for (int i = 1; i < POP25; i++) {
+            int p1 = rand() % POP25, p2 = rand() % POP25;
+            for (int k = 0; k < 3; k++) {
+                int c = rand() % POP25;
+                if (pop[c].fitness > pop[p1].fitness) p1 = c;
+                c = rand() % POP25;
+                if (pop[c].fitness > pop[p2].fitness) p2 = c;
+            }
+            int cp = rand() % N_SUBJ;
+            for (int s = 0; s < N_SUBJ; s++) {
+                next_pop[i].slot[s] = (s <= cp) ? pop[p1].slot[s] : pop[p2].slot[s];
+                if ((double)rand() / RAND_MAX < 0.12)
+                    next_pop[i].slot[s] = rand() % TOTAL_SLOTS;
+            }
+            eval25(&next_pop[i]);
+        }
+        for (int i = 0; i < POP25; i++) pop[i] = next_pop[i];
+    }
+
+    printf("=== Q25: Examination Timetable Optimization (Genetic Algorithm) ===\n");
+    printf("Best Fitness Score: %.4f | Simultaneous Conflicts: %d | Spread Penalty: %d\n\n",
+           best.fitness, best.hard_conflicts, best.day_spread_penalty);
+
+    for (int d = 0; d < N_DAYS; d++) {
+        printf("Day %d:\n", d + 1);
+        for (int sl = 0; sl < SLOTS_PER_DAY; sl++) {
+            int idx = d * SLOTS_PER_DAY + sl;
+            printf("  Slot %d: ", sl + 1);
+            int any = 0;
+            for (int s = 0; s < N_SUBJ; s++) {
+                if (best.slot[s] == idx) {
+                    printf("%s ", subj_names[s]);
+                    any = 1;
+                }
+            }
+            if (!any) printf("(Free)");
+            printf("\n");
+        }
+    }
+    return 0;
+}
+
+/*
+Question 29:
+A city has four interconnected traffic signals. Each signal controls traffic movement in
+different directions, and each direction experiences different traffic volumes.
+Develop a Genetic Algorithm to optimize the green signal duration to minimize the
+average waiting time of vehicles.
+Requirements:
+- Represent signal durations as chromosomes.
+- Define fitness based on average vehicle waiting time.
+- Set minimum and maximum green signal duration constraints.
+- Apply crossover and mutation.
+- Compare optimized and initial signal timings.
+Expected output: Optimized traffic signal timings and reduced waiting time.
+*/
+#include <stdio.h>
+#include <stdlib.h>
+#include <math.h>
+
+#define N_SIG 4
+#define POP29 60
+#define GEN29 150
+#define MIN_GREEN 15.0
+#define MAX_GREEN 60.0
+#define LOST_TIME 12.0
+
+typedef struct {
+    double green[N_SIG];
+    double avg_wait;
+    double fitness;
+} SignalPlan;
+
+/* Arrival flow (veh/sec) and saturation flow (veh/sec) for 4 intersections/directions */
+static double arrival_flow[N_SIG] = {0.42, 0.25, 0.50, 0.18};
+static double sat_flow[N_SIG]     = {0.90, 0.85, 0.95, 0.80};
+
+static double rand01_29(void) {
+    return (double)rand() / (double)RAND_MAX;
+}
+
+static double clamp_green(double x) {
+    if (x < MIN_GREEN) return MIN_GREEN;
+    if (x > MAX_GREEN) return MAX_GREEN;
+    return x;
+}
+
+static double compute_avg_wait(const double g[N_SIG]) {
+    double cycle = LOST_TIME;
+    for (int i = 0; i < N_SIG; i++) cycle += g[i];
+
+    double total_weighted_delay = 0.0;
+    double total_flow = 0.0;
+    for (int i = 0; i < N_SIG; i++) {
+        double red = cycle - g[i];
+        double capacity = sat_flow[i] * (g[i] / cycle);
+        double rho = arrival_flow[i] / (capacity + 1e-6);
+        /* Uniform delay + congestion overflow penalty */
+        double delay = (red * red) / (2.0 * cycle * (1.0 - arrival_flow[i] / sat_flow[i]));
+        if (rho > 0.92) delay += 120.0 * (rho - 0.92) * (rho - 0.92) + 25.0 * (rho - 0.92);
+        /* Interconnected corridor coordination penalty if adjacent green mismatch is large */
+        if (i > 0) delay += 0.04 * fabs(g[i] - g[i - 1]) * (arrival_flow[i] / 0.5);
+        total_weighted_delay += arrival_flow[i] * delay;
+        total_flow += arrival_flow[i];
+    }
+    return total_weighted_delay / total_flow;
+}
+
+static void eval29(SignalPlan *sp) {
+    sp->avg_wait = compute_avg_wait(sp->green);
+    sp->fitness = 1000.0 / (sp->avg_wait + 1.0);
+}
+
+int main(void) {
+    srand(29);
+    double initial_green[N_SIG] = {30.0, 30.0, 30.0, 30.0};
+    double initial_wait = compute_avg_wait(initial_green);
+
+    SignalPlan pop[POP29], next_pop[POP29];
+    for (int i = 0; i < POP29; i++) {
+        for (int s = 0; s < N_SIG; s++)
+            pop[i].green[s] = MIN_GREEN + rand01_29() * (MAX_GREEN - MIN_GREEN);
+        eval29(&pop[i]);
+    }
+
+    SignalPlan best = pop[0];
+    for (int gen = 0; gen < GEN29; gen++) {
+        int b = 0;
+        for (int i = 1; i < POP29; i++)
+            if (pop[i].fitness > pop[b].fitness) b = i;
+        if (pop[b].avg_wait < best.avg_wait) best = pop[b];
+
+        next_pop[0] = pop[b];
+        for (int i = 1; i < POP29; i++) {
+            int p1 = rand() % POP29, p2 = rand() % POP29;
+            for (int k = 0; k < 2; k++) {
+                int c = rand() % POP29;
+                if (pop[c].fitness > pop[p1].fitness) p1 = c;
+                c = rand() % POP29;
+                if (pop[c].fitness > pop[p2].fitness) p2 = c;
+            }
+            double alpha = rand01_29();
+            for (int s = 0; s < N_SIG; s++) {
+                double child_g = alpha * pop[p1].green[s] + (1.0 - alpha) * pop[p2].green[s];
+                if (rand01_29() < 0.20)
+                    child_g += (rand01_29() * 2.0 - 1.0) * 6.0;
+                next_pop[i].green[s] = clamp_green(child_g);
+            }
+            eval29(&next_pop[i]);
+        }
+        for (int i = 0; i < POP29; i++) pop[i] = next_pop[i];
+    }
+
+    printf("=== Q29: Traffic Signal Green Duration Optimization (GA) ===\n");
+    printf("Constraints: Min Green = %.1fs, Max Green = %.1fs\n\n", MIN_GREEN, MAX_GREEN);
+    printf("Initial Fixed Timings  : [%.1fs, %.1fs, %.1fs, %.1fs] -> Avg Wait: %.2f sec\n",
+           initial_green[0], initial_green[1], initial_green[2], initial_green[3], initial_wait);
+    printf("Optimized GA Timings   : [%.1fs, %.1fs, %.1fs, %.1fs] -> Avg Wait: %.2f sec\n",
+           best.green[0], best.green[1], best.green[2], best.green[3], best.avg_wait);
+    printf("Waiting Time Reduction : %.2f sec (%.1f%% improvement)\n",
+           initial_wait - best.avg_wait,
+           100.0 * (initial_wait - best.avg_wait) / initial_wait);
+    return 0;
+}
+
+/*
+Question 30:
+A power generation company operates five generators with different generation
+capacities and operating costs.
+The objective is to determine the generation output of each generator to satisfy a
+specified electricity demand while minimizing the total generation cost.
+Develop a Genetic Algorithm for economic load dispatch.
+Requirements:
+- Represent generator outputs as chromosomes.
+- Define fitness based on total generation cost.
+- Ensure that total generation meets the required demand.
+- Consider generator capacity constraints.
+- Generate the minimum-cost generation schedule.
+Expected output: Optimal generator output and total generation cost.
+*/
+#include <stdio.h>
+#include <stdlib.h>
+#include <math.h>
+
+#define N_GEN 5
+#define POP30 80
+#define GEN30 200
+#define DEMAND_MW 600.0
+
+typedef struct {
+    double pmin, pmax;
+    double a, b, c; /* Cost = a + b*P + c*P^2 */
+} Generator;
+
+static Generator gens[N_GEN] = {
+    { 50.0, 200.0, 120.0, 14.5, 0.012},
+    { 40.0, 180.0,  95.0, 16.0, 0.015},
+    { 60.0, 220.0, 150.0, 12.8, 0.010},
+    { 30.0, 150.0,  80.0, 18.2, 0.018},
+    { 50.0, 190.0, 110.0, 15.0, 0.013}
+};
+
+typedef struct {
+    double p[N_GEN];
+    double cost;
+    double total_p;
+    double fitness;
+} Dispatch;
+
+static double rand01_30(void) {
+    return (double)rand() / (double)RAND_MAX;
+}
+
+static void repair_dispatch(double p[N_GEN]) {
+    for (int i = 0; i < N_GEN; i++) {
+        if (p[i] < gens[i].pmin) p[i] = gens[i].pmin;
+        if (p[i] > gens[i].pmax) p[i] = gens[i].pmax;
+    }
+    for (int iter = 0; iter < 15; iter++) {
+        double sum = 0.0;
+        for (int i = 0; i < N_GEN; i++) sum += p[i];
+        double diff = DEMAND_MW - sum;
+        if (fabs(diff) < 1e-4) break;
+        double avail = 0.0;
+        for (int i = 0; i < N_GEN; i++) {
+            avail += (diff > 0) ? (gens[i].pmax - p[i]) : (p[i] - gens[i].pmin);
+        }
+        if (avail < 1e-6) break;
+        for (int i = 0; i < N_GEN; i++) {
+            double room = (diff > 0) ? (gens[i].pmax - p[i]) : (p[i] - gens[i].pmin);
+            p[i] += diff * (room / avail);
+            if (p[i] < gens[i].pmin) p[i] = gens[i].pmin;
+            if (p[i] > gens[i].pmax) p[i] = gens[i].pmax;
+        }
+    }
+}
+
+static void eval30(Dispatch *d) {
+    repair_dispatch(d->p);
+    double cost = 0.0, sum = 0.0;
+    for (int i = 0; i < N_GEN; i++) {
+        double x = d->p[i];
+        sum += x;
+        cost += gens[i].a + gens[i].b * x + gens[i].c * x * x;
+    }
+    double mismatch = fabs(sum - DEMAND_MW);
+    d->total_p = sum;
+    d->cost = cost;
+    d->fitness = 100000.0 / (cost + 500.0 * mismatch + 1.0);
+}
+
+int main(void) {
+    srand(30);
+    Dispatch pop[POP30], next_pop[POP30];
+
+    for (int i = 0; i < POP30; i++) {
+        for (int g = 0; g < N_GEN; g++)
+            pop[i].p[g] = gens[g].pmin + rand01_30() * (gens[g].pmax - gens[g].pmin);
+        eval30(&pop[i]);
+    }
+
+    Dispatch best = pop[0];
+    for (int gen = 0; gen < GEN30; gen++) {
+        int b = 0;
+        for (int i = 1; i < POP30; i++)
+            if (pop[i].fitness > pop[b].fitness) b = i;
+        if (pop[b].fitness > best.fitness) best = pop[b];
+
+        next_pop[0] = pop[b];
+        for (int i = 1; i < POP30; i++) {
+            int p1 = rand() % POP30, p2 = rand() % POP30;
+            for (int k = 0; k < 2; k++) {
+                int c = rand() % POP30;
+                if (pop[c].fitness > pop[p1].fitness) p1 = c;
+                c = rand() % POP30;
+                if (pop[c].fitness > pop[p2].fitness) p2 = c;
+            }
+            double alpha = rand01_30();
+            for (int g = 0; g < N_GEN; g++) {
+                next_pop[i].p[g] = alpha * pop[p1].p[g] + (1.0 - alpha) * pop[p2].p[g];
+                if (rand01_30() < 0.25)
+                    next_pop[i].p[g] += (rand01_30() * 2.0 - 1.0) * 15.0;
+            }
+            eval30(&next_pop[i]);
+        }
+        for (int i = 0; i < POP30; i++) pop[i] = next_pop[i];
+    }
+
+    printf("=== Q30: Economic Load Dispatch (Genetic Algorithm) ===\n");
+    printf("Required Electricity Demand: %.2f MW\n\n", DEMAND_MW);
+    for (int g = 0; g < N_GEN; g++) {
+        double x = best.p[g];
+        double gc = gens[g].a + gens[g].b * x + gens[g].c * x * x;
+        printf("  Generator %d ([%5.1f, %5.1f] MW): Output = %6.2f MW | Cost = $%8.2f\n",
+               g + 1, gens[g].pmin, gens[g].pmax, x, gc);
+    }
+    printf("\nTotal Generated Power: %.2f MW\n", best.total_p);
+    printf("Minimum Total Generation Cost: $%.2f\n", best.cost);
+    return 0;
+}
+
+/*
+Question 31:
+A communication network consists of 10 routers interconnected through multiple
+links. Each link has a different transmission cost, and the objective is to identify a low-
+cost path between a source and destination.
+Implement a Genetic Algorithm to optimize network routing.
+Requirements:
+- Represent a candidate route as a chromosome.
+- Define fitness using total routing cost.
+- Ensure that routes contain valid connected links.
+- Apply selection, crossover and mutation.
+- Identify the route with minimum cost.
+Expected output: Optimized network path and total routing cost.
+*/
+#include <stdio.h>
+#include <stdlib.h>
+
+#define N_RTR 10
+#define POP31 60
+#define GEN31 120
+#define INF31 999999
+
+static int net_cost[N_RTR][N_RTR] = {
+    {0, 4, 6, 0, 0, 0, 0, 0, 0, 0},
+    {4, 0, 2, 7, 5, 0, 0, 0, 0, 0},
+    {6, 2, 0, 0, 3, 8, 0, 0, 0, 0},
+    {0, 7, 0, 0, 2, 0, 6, 0, 0, 0},
+    {0, 5, 3, 2, 0, 4, 5, 7, 0, 0},
+    {0, 0, 8, 0, 4, 0, 0, 3, 6, 0},
+    {0, 0, 0, 6, 5, 0, 0, 2, 0, 5},
+    {0, 0, 0, 0, 7, 3, 2, 0, 4, 3},
+    {0, 0, 0, 0, 0, 6, 0, 4, 0, 4},
+    {0, 0, 0, 0, 0, 0, 5, 3, 4, 0}
+};
+
+typedef struct {
+    int nodes[N_RTR];
+    int len;
+    int cost;
+    double fitness;
+} Route;
+
+static int build_random_path(int start, int dst, int out_nodes[], int *out_len) {
+    int cur = start;
+    int visited[N_RTR] = {0};
+    int stack[N_RTR];
+    int sp = 0;
+
+    stack[sp++] = cur;
+    visited[cur] = 1;
+
+    while (sp > 0) {
+        cur = stack[sp - 1];
+        if (cur == dst) {
+            for (int i = 0; i < sp; i++) out_nodes[i] = stack[i];
+            *out_len = sp;
+            return 1;
+        }
+        int cands[N_RTR], cnt = 0;
+        for (int nb = 0; nb < N_RTR; nb++) {
+            if (net_cost[cur][nb] > 0 && !visited[nb]) cands[cnt++] = nb;
+        }
+        if (cnt == 0) {
+            sp--; /* backtrack */
+        } else {
+            int nxt = cands[rand() % cnt];
+            visited[nxt] = 1;
+            stack[sp++] = nxt;
+        }
+    }
+    return 0;
+}
+
+static void remove_loops(Route *r) {
+    for (int i = 0; i < r->len; i++) {
+        for (int j = r->len - 1; j > i; j--) {
+            if (r->nodes[i] == r->nodes[j]) {
+                int shift = j - i;
+                for (int k = i + 1; k + shift < r->len; k++)
+                    r->nodes[k] = r->nodes[k + shift];
+                r->len -= shift;
+                break;
+            }
+        }
+    }
+}
+
+static void eval31(Route *r) {
+    int total = 0;
+    for (int i = 0; i < r->len - 1; i++) {
+        int c = net_cost[r->nodes[i]][r->nodes[i + 1]];
+        if (c <= 0) {
+            r->cost = INF31;
+            r->fitness = 0.0;
+            return;
+        }
+        total += c;
+    }
+    r->cost = total;
+    r->fitness = 1000.0 / (total + 1.0);
+}
+
+static void crossover31(const Route *p1, const Route *p2, Route *child) {
+    int common_i[N_RTR], common_j[N_RTR], c_cnt = 0;
+    for (int i = 1; i < p1->len - 1; i++) {
+        for (int j = 1; j < p2->len - 1; j++) {
+            if (p1->nodes[i] == p2->nodes[j]) {
+                common_i[c_cnt] = i;
+                common_j[c_cnt] = j;
+                c_cnt++;
+            }
+        }
+    }
+    if (c_cnt == 0) {
+        *child = *p1;
+        return;
+    }
+    int pick = rand() % c_cnt;
+    int ci = common_i[pick], cj = common_j[pick];
+    int k = 0;
+    for (int i = 0; i <= ci && k < N_RTR; i++) child->nodes[k++] = p1->nodes[i];
+    for (int j = cj + 1; j < p2->len && k < N_RTR; j++) child->nodes[k++] = p2->nodes[j];
+    child->len = k;
+    remove_loops(child);
+}
+
+static void mutate31(Route *r, int dst) {
+    if (r->len < 3 || (double)rand() / RAND_MAX >= 0.25) return;
+    int idx = 1 + rand() % (r->len - 2);
+    int tail[N_RTR], tlen = 0;
+    if (build_random_path(r->nodes[idx], dst, tail, &tlen)) {
+        if (idx + tlen <= N_RTR) {
+            for (int j = 0; j < tlen; j++) r->nodes[idx + j] = tail[j];
+            r->len = idx + tlen;
+            remove_loops(r);
+        }
+    }
+}
+
+int main(void) {
+    srand(31);
+    int src = 0, dst = 9;
+    Route pop[POP31], next_pop[POP31];
+
+    for (int i = 0; i < POP31; i++) {
+        build_random_path(src, dst, pop[i].nodes, &pop[i].len);
+        eval31(&pop[i]);
+    }
+
+    Route best = pop[0];
+    for (int g = 0; g < GEN31; g++) {
+        int b = 0;
+        for (int i = 1; i < POP31; i++)
+            if (pop[i].fitness > pop[b].fitness) b = i;
+        if (pop[b].cost < best.cost) best = pop[b];
+
+        next_pop[0] = pop[b];
+        for (int i = 1; i < POP31; i++) {
+            int p1 = rand() % POP31, p2 = rand() % POP31;
+            for (int k = 0; k < 2; k++) {
+                int c = rand() % POP31;
+                if (pop[c].fitness > pop[p1].fitness) p1 = c;
+                c = rand() % POP31;
+                if (pop[c].fitness > pop[p2].fitness) p2 = c;
+            }
+            crossover31(&pop[p1], &pop[p2], &next_pop[i]);
+            mutate31(&next_pop[i], dst);
+            eval31(&next_pop[i]);
+        }
+        for (int i = 0; i < POP31; i++) pop[i] = next_pop[i];
+    }
+
+    printf("=== Q31: Network Routing Optimization (Genetic Algorithm) ===\n");
+    printf("Source: R%d -> Destination: R%d\n\n", src, dst);
+    printf("Optimized Network Path: ");
+    for (int i = 0; i < best.len; i++)
+        printf("R%d%s", best.nodes[i], (i + 1 < best.len) ? " -> " : "\n");
+    printf("Minimum Total Routing Cost: %d\n", best.cost);
+    return 0;
+}
+
+/*
+Question 32:
+A machine learning dataset contains 20 input features. Some features are irrelevant or
+redundant, and using all features may increase computational complexity.
+Develop a Genetic Algorithm to identify an optimal subset of features that maximizes
+classification accuracy while minimizing the number of selected features.
+Requirements:
+- Represent each chromosome using a binary string of length 20.
+- 1 indicates selected feature and 0 indicates excluded feature.
+- Define fitness using classification accuracy and feature count.
+- Apply selection, crossover and mutation.
+- Compare model performance using all features and selected features.
+Expected output: Optimal feature subset and classification performance.
+*/
+#include <stdio.h>
+#include <stdlib.h>
+#include <math.h>
+
+#define N_FEAT 20
+#define N_SAMPLES 60
+#define POP32 50
+#define GEN32 100
+
+static double X_data[N_SAMPLES][N_FEAT];
+static int y_label[N_SAMPLES];
+
+typedef struct {
+    int mask[N_FEAT];
+    double acc;
+    int count;
+    double fitness;
+} FeatSubset;
+
+static double rand01_32(void) {
+    return (double)rand() / (double)RAND_MAX;
+}
+
+static void generate_dataset(void) {
+    /* True signal in features 0, 3, 7, 12, 17; others are noisy/redundant */
+    for (int i = 0; i < N_SAMPLES; i++) {
+        int cls = (i < N_SAMPLES / 2) ? 0 : 1;
+        y_label[i] = cls;
+        for (int f = 0; f < N_FEAT; f++) {
+            double noise = (rand01_32() * 2.0 - 1.0) * 1.4;
+            if (f == 0 || f == 3 || f == 7 || f == 12 || f == 17)
+                X_data[i][f] = (cls == 1 ? 1.8 : -1.8) + 0.4 * noise;
+            else if (f == 1 || f == 4) /* redundant weak copy */
+                X_data[i][f] = 0.3 * X_data[i][0] + noise;
+            else /* irrelevant noise */
+                X_data[i][f] = (rand01_32() * 2.0 - 1.0) * 3.0;
+        }
+    }
+}
+
+/* Leave-one-out 3-NN accuracy using selected feature mask */
+static double knn_accuracy(const int mask[N_FEAT]) {
+    int sel = 0;
+    for (int f = 0; f < N_FEAT; f++) sel += mask[f];
+    if (sel == 0) return 0.0;
+
+    int correct = 0;
+    for (int i = 0; i < N_SAMPLES; i++) {
+        double best_d[3] = {1e18, 1e18, 1e18};
+        int best_y[3] = {0, 0, 0};
+        for (int j = 0; j < N_SAMPLES; j++) {
+            if (i == j) continue;
+            double d = 0.0;
+            for (int f = 0; f < N_FEAT; f++) {
+                if (mask[f]) {
+                    double diff = X_data[i][f] - X_data[j][f];
+                    d += diff * diff;
+                }
+            }
+            if (d < best_d[2]) {
+                best_d[2] = d; best_y[2] = y_label[j];
+                for (int k = 2; k > 0 && best_d[k] < best_d[k - 1]; k--) {
+                    double td = best_d[k]; best_d[k] = best_d[k - 1]; best_d[k - 1] = td;
+                    int ty = best_y[k]; best_y[k] = best_y[k - 1]; best_y[k - 1] = ty;
+                }
+            }
+        }
+        int votes = best_y[0] + best_y[1] + best_y[2];
+        int pred = (votes >= 2) ? 1 : 0;
+        if (pred == y_label[i]) correct++;
+    }
+    return (double)correct / N_SAMPLES;
+}
+
+static void eval32(FeatSubset *fs) {
+    int cnt = 0;
+    for (int f = 0; f < N_FEAT; f++) cnt += fs->mask[f];
+    fs->count = cnt;
+    fs->acc = knn_accuracy(fs->mask);
+    fs->fitness = fs->acc - 0.008 * cnt;
+}
+
+int main(void) {
+    srand(32);
+    generate_dataset();
+
+    int all_mask[N_FEAT];
+    for (int f = 0; f < N_FEAT; f++) all_mask[f] = 1;
+    double all_acc = knn_accuracy(all_mask);
+
+    FeatSubset pop[POP32], next_pop[POP32];
+    for (int i = 0; i < POP32; i++) {
+        for (int f = 0; f < N_FEAT; f++) pop[i].mask[f] = rand() % 2;
+        eval32(&pop[i]);
+    }
+
+    FeatSubset best = pop[0];
+    for (int g = 0; g < GEN32; g++) {
+        int b = 0;
+        for (int i = 1; i < POP32; i++)
+            if (pop[i].fitness > pop[b].fitness) b = i;
+        if (pop[b].fitness > best.fitness) best = pop[b];
+
+        next_pop[0] = pop[b];
+        for (int i = 1; i < POP32; i++) {
+            int p1 = rand() % POP32, p2 = rand() % POP32;
+            for (int k = 0; k < 2; k++) {
+                int c = rand() % POP32;
+                if (pop[c].fitness > pop[p1].fitness) p1 = c;
+                c = rand() % POP32;
+                if (pop[c].fitness > pop[p2].fitness) p2 = c;
+            }
+            int cp = rand() % N_FEAT;
+            for (int f = 0; f < N_FEAT; f++) {
+                next_pop[i].mask[f] = (f <= cp) ? pop[p1].mask[f] : pop[p2].mask[f];
+                if (rand01_32() < 0.08) next_pop[i].mask[f] ^= 1;
+            }
+            eval32(&next_pop[i]);
+        }
+        for (int i = 0; i < POP32; i++) pop[i] = next_pop[i];
+    }
+
+    printf("=== Q32: Feature Selection using Genetic Algorithm ===\n\n");
+    printf("All 20 Features  -> Count: 20 | 3-NN Accuracy: %.2f%%\n", all_acc * 100.0);
+    printf("GA Optimal Subset-> Count: %2d | 3-NN Accuracy: %.2f%%\n", best.count, best.acc * 100.0);
+    printf("Binary Chromosome: ");
+    for (int f = 0; f < N_FEAT; f++) printf("%d", best.mask[f]);
+    printf("\nSelected Features: ");
+    for (int f = 0; f < N_FEAT; f++)
+        if (best.mask[f]) printf("F%d ", f + 1);
+    printf("\n");
+    return 0;
+}
+
+/*
+Question 33:
+A researcher wants to optimize the hyperparameters of a neural network to improve
+classification performance.
+The parameters include learning rate, number of hidden layers, number of neurons and
+batch size.
+Develop a Genetic Algorithm to identify an effective hyperparameter combination.
+Requirements:
+- Represent hyperparameters as chromosomes.
+- Define fitness using validation accuracy or another suitable validation metric.
+- Apply selection, crossover and mutation.
+- Evaluate different generations.
+- Identify the best hyperparameter combination.
+Expected output: Optimized hyperparameters and corresponding model performance.
+*/
+#include <stdio.h>
+#include <stdlib.h>
+#include <math.h>
+
+#define N_TRAIN 32
+#define N_VAL   16
+#define POP33   16
+#define GEN33   12
+
+typedef struct {
+    double lr;
+    int hidden_layers; /* 1 or 2 */
+    int neurons;       /* 4..16 */
+    int batch_size;    /* 4, 8, 16 */
+    double val_acc;
+    double val_loss;
+    double fitness;
+} HyperChrom;
+
+static double tx[N_TRAIN][2], vx[N_VAL][2];
+static int ty[N_TRAIN], vy[N_VAL];
+
+static double rand01_33(void) {
+    return (double)rand() / (double)RAND_MAX;
+}
+
+static double sigmoid(double x) {
+    if (x < -15.0) x = -15.0;
+    if (x >  15.0) x =  15.0;
+    return 1.0 / (1.0 + exp(-x));
+}
+
+static void make_ring_data(void) {
+    for (int i = 0; i < N_TRAIN + N_VAL; i++) {
+        int cls = i % 2;
+        double angle = (double)i * 0.41;
+        double rad = (cls == 0) ? (0.35 + 0.1 * rand01_33()) : (1.05 + 0.15 * rand01_33());
+        double x0 = rad * cos(angle), x1 = rad * sin(angle);
+        if (i < N_TRAIN) {
+            tx[i][0] = x0; tx[i][1] = x1; ty[i] = cls;
+        } else {
+            int k = i - N_TRAIN;
+            vx[k][0] = x0; vx[k][1] = x1; vy[k] = cls;
+        }
+    }
+}
+
+/* Train a lightweight MLP on the dataset and return validation accuracy & loss */
+static void train_and_eval_nn(HyperChrom *hc) {
+    srand(100); /* consistent weight init per evaluation */
+    int h = hc->neurons;
+    int layers = hc->hidden_layers;
+
+    double w1[16][2], b1[16];
+    double w2[16][16], b2[16];
+    double wo[16], bo = 0.0;
+
+    for (int j = 0; j < h; j++) {
+        b1[j] = 0.0; b2[j] = 0.0;
+        w1[j][0] = (rand01_33() * 2.0 - 1.0) * 0.8;
+        w1[j][1] = (rand01_33() * 2.0 - 1.0) * 0.8;
+        wo[j]    = (rand01_33() * 2.0 - 1.0) * 0.8;
+        for (int k = 0; k < h; k++)
+            w2[j][k] = (rand01_33() * 2.0 - 1.0) * 0.5;
+    }
+
+    int epochs = 60;
+    int bs = hc->batch_size;
+    for (int ep = 0; ep < epochs; ep++) {
+        for (int start = 0; start < N_TRAIN; start += bs) {
+            double dw1[16][2] = {{0}}, db1[16] = {0};
+            double dw2[16][16] = {{0}}, db2[16] = {0};
+            double dwo[16] = {0}, dbo = 0.0;
+            int cnt = 0;
+
+            for (int i = start; i < start + bs && i < N_TRAIN; i++) {
+                double a1[16], a2[16];
+                for (int j = 0; j < h; j++) {
+                    double z = w1[j][0] * tx[i][0] + w1[j][1] * tx[i][1] + b1[j];
+                    a1[j] = tanh(z);
+                }
+                if (layers == 2) {
+                    for (int j = 0; j < h; j++) {
+                        double z = b2[j];
+                        for (int k = 0; k < h; k++) z += w2[j][k] * a1[k];
+                        a2[j] = tanh(z);
+                    }
+                } else {
+                    for (int j = 0; j < h; j++) a2[j] = a1[j];
+                }
+                double zo = bo;
+                for (int j = 0; j < h; j++) zo += wo[j] * a2[j];
+                double out = sigmoid(zo);
+                double err = out - ty[i];
+
+                dbo += err;
+                double d_a2[16] = {0};
+                for (int j = 0; j < h; j++) {
+                    dwo[j] += err * a2[j];
+                    d_a2[j] = err * wo[j];
+                }
+                if (layers == 2) {
+                    double d_a1[16] = {0};
+                    for (int j = 0; j < h; j++) {
+                        double dz2 = d_a2[j] * (1.0 - a2[j] * a2[j]);
+                        db2[j] += dz2;
+                        for (int k = 0; k < h; k++) {
+                            dw2[j][k] += dz2 * a1[k];
+                            d_a1[k] += dz2 * w2[j][k];
+                        }
+                    }
+                    for (int k = 0; k < h; k++) {
+                        double dz1 = d_a1[k] * (1.0 - a1[k] * a1[k]);
+                        db1[k] += dz1;
+                        dw1[k][0] += dz1 * tx[i][0];
+                        dw1[k][1] += dz1 * tx[i][1];
+                    }
+                } else {
+                    for (int j = 0; j < h; j++) {
+                        double dz1 = d_a2[j] * (1.0 - a1[j] * a1[j]);
+                        db1[j] += dz1;
+                        dw1[j][0] += dz1 * tx[i][0];
+                        dw1[j][1] += dz1 * tx[i][1];
+                    }
+                }
+                cnt++;
+            }
+            double step = hc->lr / cnt;
+            bo -= step * dbo;
+            for (int j = 0; j < h; j++) {
+                wo[j] -= step * dwo[j];
+                b1[j] -= step * db1[j];
+                w1[j][0] -= step * dw1[j][0];
+                w1[j][1] -= step * dw1[j][1];
+                if (layers == 2) {
+                    b2[j] -= step * db2[j];
+                    for (int k = 0; k < h; k++) w2[j][k] -= step * dw2[j][k];
+                }
+            }
+        }
+    }
+
+    int correct = 0;
+    double loss = 0.0;
+    for (int i = 0; i < N_VAL; i++) {
+        double a1[16], a2[16];
+        for (int j = 0; j < h; j++)
+            a1[j] = tanh(w1[j][0] * vx[i][0] + w1[j][1] * vx[i][1] + b1[j]);
+        if (layers == 2) {
+            for (int j = 0; j < h; j++) {
+                double z = b2[j];
+                for (int k = 0; k < h; k++) z += w2[j][k] * a1[k];
+                a2[j] = tanh(z);
+            }
+        } else {
+            for (int j = 0; j < h; j++) a2[j] = a1[j];
+        }
+        double zo = bo;
+        for (int j = 0; j < h; j++) zo += wo[j] * a2[j];
+        double out = sigmoid(zo);
+        if ((out >= 0.5 ? 1 : 0) == vy[i]) correct++;
+        loss += -(vy[i] * log(out + 1e-9) + (1 - vy[i]) * log(1.0 - out + 1e-9));
+    }
+    hc->val_acc = (double)correct / N_VAL;
+    hc->val_loss = loss / N_VAL;
+    hc->fitness = hc->val_acc - 0.05 * hc->val_loss;
+}
+
+int main(void) {
+    srand(33);
+    make_ring_data();
+
+    int bs_opts[3] = {4, 8, 16};
+    HyperChrom pop[POP33], next_pop[POP33];
+    unsigned int rng_state = 12345;
+
+    for (int i = 0; i < POP33; i++) {
+        srand(rng_state++);
+        pop[i].lr = 0.02 + rand01_33() * 0.45;
+        pop[i].hidden_layers = 1 + (rand() % 2);
+        pop[i].neurons = 4 + (rand() % 13);
+        pop[i].batch_size = bs_opts[rand() % 3];
+        train_and_eval_nn(&pop[i]);
+    }
+
+    printf("=== Q33: Neural Network Hyperparameter Optimization (GA) ===\n\n");
+    HyperChrom best = pop[0];
+    for (int g = 0; g < GEN33; g++) {
+        int b = 0;
+        for (int i = 1; i < POP33; i++)
+            if (pop[i].fitness > pop[b].fitness) b = i;
+        if (pop[b].fitness > best.fitness) best = pop[b];
+
+        printf("Gen %2d | Best Val Acc: %5.1f%% | Loss: %.4f | LR=%.3f Layers=%d Neurons=%2d Batch=%2d\n",
+               g + 1, best.val_acc * 100.0, best.val_loss,
+               best.lr, best.hidden_layers, best.neurons, best.batch_size);
+
+        srand(rng_state++);
+        next_pop[0] = pop[b];
+        for (int i = 1; i < POP33; i++) {
+            int p1 = rand() % POP33, p2 = rand() % POP33;
+            for (int k = 0; k < 2; k++) {
+                int c = rand() % POP33;
+                if (pop[c].fitness > pop[p1].fitness) p1 = c;
+                c = rand() % POP33;
+                if (pop[c].fitness > pop[p2].fitness) p2 = c;
+            }
+            next_pop[i].lr = (rand() % 2) ? pop[p1].lr : pop[p2].lr;
+            next_pop[i].hidden_layers = (rand() % 2) ? pop[p1].hidden_layers : pop[p2].hidden_layers;
+            next_pop[i].neurons = (rand() % 2) ? pop[p1].neurons : pop[p2].neurons;
+            next_pop[i].batch_size = (rand() % 2) ? pop[p1].batch_size : pop[p2].batch_size;
+
+            if (rand01_33() < 0.25) next_pop[i].lr = 0.02 + rand01_33() * 0.45;
+            if (rand01_33() < 0.20) next_pop[i].hidden_layers = 1 + (rand() % 2);
+            if (rand01_33() < 0.25) next_pop[i].neurons = 4 + (rand() % 13);
+            if (rand01_33() < 0.20) next_pop[i].batch_size = bs_opts[rand() % 3];
+
+            train_and_eval_nn(&next_pop[i]);
+        }
+        for (int i = 0; i < POP33; i++) pop[i] = next_pop[i];
+    }
+
+    printf("\nOptimal Hyperparameter Combination:\n");
+    printf("  Learning Rate   : %.4f\n", best.lr);
+    printf("  Hidden Layers   : %d\n", best.hidden_layers);
+    printf("  Hidden Neurons  : %d\n", best.neurons);
+    printf("  Batch Size      : %d\n", best.batch_size);
+    printf("  Validation Acc  : %.2f%% (Loss: %.4f)\n", best.val_acc * 100.0, best.val_loss);
+    return 0;
+}
+
+/*
+Question 45:
+A computer network consists of 10 routers interconnected through communication
+links. Each link has a different transmission cost and delay.
+Develop a PSO-based optimization system to find an efficient path between a source
+router and destination router.
+Requirements:
+- Represent particles as candidate network paths.
+- Define fitness using transmission cost and delay.
+- Ensure that selected paths contain valid network links.
+- Implement pBest and gBest.
+- Identify the best routing path.
+Expected output: Optimized network path with minimum routing cost
+*/
+#include <stdio.h>
+#include <stdlib.h>
+
+#define N_R45 10
+#define SWARM45 35
+#define ITER45 100
+#define INF45 1e9
+
+static int cost45[N_R45][N_R45] = {
+    {0, 4, 6, 0, 0, 0, 0, 0, 0, 0},
+    {4, 0, 2, 7, 5, 0, 0, 0, 0, 0},
+    {6, 2, 0, 0, 3, 8, 0, 0, 0, 0},
+    {0, 7, 0, 0, 2, 0, 6, 0, 0, 0},
+    {0, 5, 3, 2, 0, 4, 5, 7, 0, 0},
+    {0, 0, 8, 0, 4, 0, 0, 3, 6, 0},
+    {0, 0, 0, 6, 5, 0, 0, 2, 0, 5},
+    {0, 0, 0, 0, 7, 3, 2, 0, 4, 3},
+    {0, 0, 0, 0, 0, 6, 0, 4, 0, 4},
+    {0, 0, 0, 0, 0, 0, 5, 3, 4, 0}
+};
+
+static int delay45[N_R45][N_R45] = {
+    {0, 3, 5, 0, 0, 0, 0, 0, 0, 0},
+    {3, 0, 2, 6, 4, 0, 0, 0, 0, 0},
+    {5, 2, 0, 0, 3, 6, 0, 0, 0, 0},
+    {0, 6, 0, 0, 2, 0, 5, 0, 0, 0},
+    {0, 4, 3, 2, 0, 3, 4, 6, 0, 0},
+    {0, 0, 6, 0, 3, 0, 0, 2, 5, 0},
+    {0, 0, 0, 5, 4, 0, 0, 2, 0, 4},
+    {0, 0, 0, 0, 6, 2, 2, 0, 3, 2},
+    {0, 0, 0, 0, 0, 5, 0, 3, 0, 3},
+    {0, 0, 0, 0, 0, 0, 4, 2, 3, 0}
+};
+
+typedef struct {
+    double pos[N_R45];
+    double vel[N_R45];
+    double pbest_pos[N_R45];
+    double pbest_fit;
+    int path[N_R45];
+    int path_len;
+    int total_cost;
+    int total_delay;
+} Particle45;
+
+static double rand01_45(void) {
+    return (double)rand() / (double)RAND_MAX;
+}
+
+static int can_reach_dst(int cur, int dst, const int visited[]) {
+    if (cur == dst) return 1;
+    int q[N_R45], vis[N_R45], f = 0, r = 0;
+    for (int i = 0; i < N_R45; i++) vis[i] = visited[i];
+    q[r++] = cur;
+    vis[cur] = 1;
+    while (f < r) {
+        int u = q[f++];
+        if (u == dst) return 1;
+        for (int v = 0; v < N_R45; v++) {
+            if (cost45[u][v] > 0 && !vis[v]) {
+                vis[v] = 1;
+                q[r++] = v;
+            }
+        }
+    }
+    return 0;
+}
+
+/* Decode priority vector into a guaranteed valid loop-free path from src to dst */
+static double decode_path(const double prio[N_R45], int src, int dst,
+                          int path[], int *plen, int *tcost, int *tdelay) {
+    int visited[N_R45] = {0};
+    int cur = src, len = 0;
+    visited[cur] = 1;
+    path[len++] = cur;
+    *tcost = 0;
+    *tdelay = 0;
+
+    while (cur != dst && len < N_R45) {
+        int best_nb = -1;
+        double best_score = -1e9;
+        for (int nb = 0; nb < N_R45; nb++) {
+            if (cost45[cur][nb] > 0 && !visited[nb]) {
+                int tmp_vis[N_R45];
+                for (int i = 0; i < N_R45; i++) tmp_vis[i] = visited[i];
+                tmp_vis[nb] = 1;
+                if (can_reach_dst(nb, dst, tmp_vis)) {
+                    double score = prio[nb] - 0.05 * (cost45[cur][nb] + delay45[cur][nb]);
+                    if (nb == dst) score += 0.25;
+                    if (score > best_score) {
+                        best_score = score;
+                        best_nb = nb;
+                    }
+                }
+            }
+        }
+        if (best_nb == -1) return INF45;
+        *tcost += cost45[cur][best_nb];
+        *tdelay += delay45[cur][best_nb];
+        cur = best_nb;
+        visited[cur] = 1;
+        path[len++] = cur;
+    }
+    *plen = len;
+    if (cur != dst) return INF45;
+    return (double)(*tcost) + 0.8 * (*tdelay);
+}
+
+int main(void) {
+    srand(45);
+    int src = 0, dst = 9;
+    Particle45 swarm[SWARM45];
+    double gbest_pos[N_R45];
+    double gbest_fit = INF45;
+    int gbest_path[N_R45], gbest_len = 0, gbest_cost = 0, gbest_delay = 0;
+
+    for (int i = 0; i < SWARM45; i++) {
+        for (int d = 0; d < N_R45; d++) {
+            swarm[i].pos[d] = rand01_45();
+            swarm[i].vel[d] = (rand01_45() * 2.0 - 1.0) * 0.2;
+            swarm[i].pbest_pos[d] = swarm[i].pos[d];
+        }
+        double fit = decode_path(swarm[i].pos, src, dst, swarm[i].path, &swarm[i].path_len,
+                                 &swarm[i].total_cost, &swarm[i].total_delay);
+        swarm[i].pbest_fit = fit;
+        if (fit < gbest_fit) {
+            gbest_fit = fit;
+            gbest_len = swarm[i].path_len;
+            gbest_cost = swarm[i].total_cost;
+            gbest_delay = swarm[i].total_delay;
+            for (int d = 0; d < N_R45; d++) {
+                gbest_pos[d] = swarm[i].pos[d];
+                gbest_path[d] = swarm[i].path[d];
+            }
+        }
+    }
+
+    double w = 0.72, c1 = 1.5, c2 = 1.5;
+    for (int it = 0; it < ITER45; it++) {
+        for (int i = 0; i < SWARM45; i++) {
+            for (int d = 0; d < N_R45; d++) {
+                double r1 = rand01_45(), r2 = rand01_45();
+                swarm[i].vel[d] = w * swarm[i].vel[d]
+                                + c1 * r1 * (swarm[i].pbest_pos[d] - swarm[i].pos[d])
+                                + c2 * r2 * (gbest_pos[d] - swarm[i].pos[d]);
+                swarm[i].pos[d] += swarm[i].vel[d];
+                if (swarm[i].pos[d] < 0.0) swarm[i].pos[d] = 0.0;
+                if (swarm[i].pos[d] > 1.0) swarm[i].pos[d] = 1.0;
+            }
+            double fit = decode_path(swarm[i].pos, src, dst, swarm[i].path, &swarm[i].path_len,
+                                     &swarm[i].total_cost, &swarm[i].total_delay);
+            if (fit < swarm[i].pbest_fit) {
+                swarm[i].pbest_fit = fit;
+                for (int d = 0; d < N_R45; d++) swarm[i].pbest_pos[d] = swarm[i].pos[d];
+            }
+            if (fit < gbest_fit) {
+                gbest_fit = fit;
+                gbest_len = swarm[i].path_len;
+                gbest_cost = swarm[i].total_cost;
+                gbest_delay = swarm[i].total_delay;
+                for (int d = 0; d < N_R45; d++) {
+                    gbest_pos[d] = swarm[i].pos[d];
+                    gbest_path[d] = swarm[i].path[d];
+                }
+            }
+        }
+    }
+
+    printf("=== Q45: PSO-Based Network Routing Optimization ===\n");
+    printf("Source: R%d -> Destination: R%d\n\n", src, dst);
+    printf("Optimized Network Path: ");
+    for (int i = 0; i < gbest_len; i++)
+        printf("R%d%s", gbest_path[i], (i + 1 < gbest_len) ? " -> " : "\n");
+    printf("Total Transmission Cost: %d | Total Delay: %d ms | Weighted Objective: %.2f\n",
+           gbest_cost, gbest_delay, gbest_fit);
+    return 0;
+}
+
+/*
+Question 46:
+A medical imaging application needs to segment an image into different regions based
+on pixel intensity.
+Develop a PSO-based image segmentation system to identify optimal intensity
+thresholds.
+Requirements:
+- Represent each particle as a set of image segmentation thresholds.
+- Define fitness using Otsu's between-class variance or another suitable
+segmentation objective.
+- Implement particle position and velocity updates.
+- Identify optimal thresholds.
+- Compare the original image and segmented image.
+Expected output: Segmented image and optimal threshold values.
+*/
+#include <stdio.h>
+#include <stdlib.h>
+
+#define IMG_H 12
+#define IMG_W 12
+#define SWARM46 30
+#define ITER46 80
+
+/* Synthetic 12x12 medical scan (intensities 0..255: background ~30, tissue ~125, lesion ~215) */
+static int medical_img[IMG_H][IMG_W] = {
+    { 25,  30,  28,  32,  35,  30,  26,  29,  31,  27,  30,  28},
+    { 28,  34, 118, 122, 125, 130, 128, 120, 116,  33,  29,  31},
+    { 30, 115, 124, 128, 132, 135, 129, 124, 120, 118,  32,  27},
+    { 27, 120, 128, 134, 210, 218, 215, 130, 125, 122,  34,  30},
+    { 29, 124, 130, 212, 224, 230, 222, 214, 128, 121,  31,  26},
+    { 32, 126, 131, 216, 228, 235, 226, 215, 129, 119,  33,  28},
+    { 28, 121, 127, 208, 220, 225, 218, 209, 126, 117,  30,  29},
+    { 31, 119, 125, 132, 205, 212, 206, 131, 123, 115,  32,  27},
+    { 29, 116, 122, 126, 129, 131, 127, 122, 118, 114,  28,  31},
+    { 26,  31, 114, 119, 123, 126, 121, 117, 115,  34,  29,  30},
+    { 30,  28,  33,  35,  31,  29,  32,  30,  28,  27,  31,  29},
+    { 27,  29,  30,  26,  28,  32,  31,  27,  29,  30,  26,  28}
+};
+
+static double hist[256];
+static double mu_total = 0.0;
+
+static double rand01_46(void) {
+    return (double)rand() / (double)RAND_MAX;
+}
+
+static void build_histogram(void) {
+    for (int i = 0; i < 256; i++) hist[i] = 0.0;
+    int total = IMG_H * IMG_W;
+    for (int r = 0; r < IMG_H; r++)
+        for (int c = 0; c < IMG_W; c++)
+            hist[medical_img[r][c]] += 1.0 / total;
+
+    mu_total = 0.0;
+    for (int i = 0; i < 256; i++) mu_total += i * hist[i];
+}
+
+/* Multi-level Otsu's between-class variance for 2 thresholds (3 classes) */
+static double otsu_variance(double a, double b) {
+    int t1 = (int)(a < b ? a : b);
+    int t2 = (int)(a < b ? b : a);
+    if (t1 < 1) t1 = 1;
+    if (t2 > 254) t2 = 254;
+    if (t2 <= t1 + 1) return -1.0;
+
+    double w[3] = {0}, m[3] = {0};
+    for (int i = 0; i <= t1; i++) { w[0] += hist[i]; m[0] += i * hist[i]; }
+    for (int i = t1 + 1; i <= t2; i++) { w[1] += hist[i]; m[1] += i * hist[i]; }
+    for (int i = t2 + 1; i < 256; i++) { w[2] += hist[i]; m[2] += i * hist[i]; }
+
+    if (w[0] < 1e-6 || w[1] < 1e-6 || w[2] < 1e-6) return -1.0;
+    double var = 0.0;
+    for (int k = 0; k < 3; k++) {
+        double mean_k = m[k] / w[k];
+        double diff = mean_k - mu_total;
+        var += w[k] * diff * diff;
+    }
+    return var;
+}
+
+int main(void) {
+    srand(46);
+    build_histogram();
+
+    double pos[SWARM46][2], vel[SWARM46][2], pbest[SWARM46][2], pbest_val[SWARM46];
+    double gbest[2] = {60.0, 160.0}, gbest_val = -1.0;
+
+    for (int i = 0; i < SWARM46; i++) {
+        pos[i][0] = 20.0 + rand01_46() * 100.0;
+        pos[i][1] = 130.0 + rand01_46() * 110.0;
+        vel[i][0] = (rand01_46() * 2.0 - 1.0) * 10.0;
+        vel[i][1] = (rand01_46() * 2.0 - 1.0) * 10.0;
+        pbest[i][0] = pos[i][0]; pbest[i][1] = pos[i][1];
+        pbest_val[i] = otsu_variance(pos[i][0], pos[i][1]);
+        if (pbest_val[i] > gbest_val) {
+            gbest_val = pbest_val[i];
+            gbest[0] = pos[i][0]; gbest[1] = pos[i][1];
+        }
+    }
+
+    double w = 0.7, c1 = 1.5, c2 = 1.5;
+    for (int it = 0; it < ITER46; it++) {
+        for (int i = 0; i < SWARM46; i++) {
+            for (int d = 0; d < 2; d++) {
+                vel[i][d] = w * vel[i][d]
+                          + c1 * rand01_46() * (pbest[i][d] - pos[i][d])
+                          + c2 * rand01_46() * (gbest[d] - pos[i][d]);
+                pos[i][d] += vel[i][d];
+                if (pos[i][d] < 1.0) pos[i][d] = 1.0;
+                if (pos[i][d] > 254.0) pos[i][d] = 254.0;
+            }
+            if (pos[i][0] > pos[i][1]) {
+                double tmp = pos[i][0]; pos[i][0] = pos[i][1]; pos[i][1] = tmp;
+            }
+            double val = otsu_variance(pos[i][0], pos[i][1]);
+            if (val > pbest_val[i]) {
+                pbest_val[i] = val;
+                pbest[i][0] = pos[i][0]; pbest[i][1] = pos[i][1];
+            }
+            if (val > gbest_val) {
+                gbest_val = val;
+                gbest[0] = pos[i][0]; gbest[1] = pos[i][1];
+            }
+        }
+    }
+
+    int t1 = (int)(gbest[0] < gbest[1] ? gbest[0] : gbest[1]);
+    int t2 = (int)(gbest[0] < gbest[1] ? gbest[1] : gbest[0]);
+
+    printf("=== Q46: PSO-Based Medical Image Segmentation (Otsu) ===\n");
+    printf("Optimal Thresholds: T1 = %d, T2 = %d\n", t1, t2);
+    printf("Maximum Otsu Between-Class Variance: %.2f\n\n", gbest_val);
+
+    printf("Original Grayscale Intensity Image (12x12):\n");
+    for (int r = 0; r < IMG_H; r++) {
+        printf("  ");
+        for (int c = 0; c < IMG_W; c++) printf("%3d ", medical_img[r][c]);
+        printf("\n");
+    }
+
+    int counts[3] = {0};
+    printf("\nSegmented Image ('.'=Background, '+'=Soft Tissue, '#'=Lesion/Target):\n");
+    for (int r = 0; r < IMG_H; r++) {
+        printf("  ");
+        for (int c = 0; c < IMG_W; c++) {
+            int p = medical_img[r][c];
+            if (p <= t1) { printf(". "); counts[0]++; }
+            else if (p <= t2) { printf("+ "); counts[1]++; }
+            else { printf("# "); counts[2]++; }
+        }
+        printf("\n");
+    }
+    printf("\nRegion Pixel Comparison: Background=%d, Soft Tissue=%d, Target Region=%d (Total=%d)\n",
+           counts[0], counts[1], counts[2], IMG_H * IMG_W);
+    return 0;
+}
+
+/*
+Question 47:
+A logistics company has a central warehouse and 10 customer locations where
+packages must be delivered. A delivery vehicle must visit every customer exactly once
+and return to the warehouse. Each route between two locations has a different
+distance.
+Develop an ACO-based optimization system to identify the shortest delivery route.
+Requirements:
+- Represent the warehouse and customer locations as graph nodes.
+- Define distances between locations using a distance matrix.
+- Initialize pheromone values on all possible routes.
+- Calculate transition probabilities using pheromone intensity and heuristic
+information.
+- Implement ant tour construction.
+- Apply pheromone evaporation and pheromone deposition.
+- Identify the shortest delivery route.
+- Plot the improvement in route distance over iterations.
+Expected output: Optimal delivery route and minimum total distance.
+*/
+#include <stdio.h>
+#include <stdlib.h>
+#include <math.h>
+
+#define N_NODES47 11 /* 0=Warehouse, 1..10=Customers */
+#define N_ANTS47 20
+#define ITER47 100
+#define ALPHA47 1.0
+#define BETA47 2.5
+#define RHO47 0.5
+#define Q_VAL47 100.0
+
+static double coords47[N_NODES47][2] = {
+    {50, 50}, {15, 75}, {25, 20}, {40, 85}, {70, 90}, {85, 65},
+    {90, 30}, {65, 15}, {40, 35}, {20, 55}, {55, 70}
+};
+static double dist47[N_NODES47][N_NODES47];
+static double tau47[N_NODES47][N_NODES47];
+
+static double rand01_47(void) {
+    return (double)rand() / (double)RAND_MAX;
+}
+
+static void init_aco47(void) {
+    for (int i = 0; i < N_NODES47; i++) {
+        for (int j = 0; j < N_NODES47; j++) {
+            double dx = coords47[i][0] - coords47[j][0];
+            double dy = coords47[i][1] - coords47[j][1];
+            dist47[i][j] = sqrt(dx * dx + dy * dy);
+            tau47[i][j] = 1.0;
+        }
+    }
+}
+
+static int select_next_node(int cur, const int visited[N_NODES47]) {
+    double probs[N_NODES47], sum = 0.0;
+    for (int j = 0; j < N_NODES47; j++) {
+        if (!visited[j] && j != cur) {
+            double eta = 1.0 / (dist47[cur][j] + 1e-6);
+            probs[j] = pow(tau47[cur][j], ALPHA47) * pow(eta, BETA47);
+            sum += probs[j];
+        } else {
+            probs[j] = 0.0;
+        }
+    }
+    double r = rand01_47() * sum, acc = 0.0;
+    for (int j = 0; j < N_NODES47; j++) {
+        if (probs[j] > 0.0) {
+            acc += probs[j];
+            if (acc >= r) return j;
+        }
+    }
+    for (int j = 0; j < N_NODES47; j++)
+        if (!visited[j] && j != cur) return j;
+    return 0;
+}
+
+int main(void) {
+    srand(47);
+    init_aco47();
+
+    int best_tour[N_NODES47 + 1];
+    double best_dist = 1e18;
+
+    printf("=== Q47: Logistics Delivery Route Optimization (ACO) ===\n");
+    printf("Route Distance Improvement Over Iterations:\n");
+
+    for (int it = 0; it < ITER47; it++) {
+        int tours[N_ANTS47][N_NODES47 + 1];
+        double tour_len[N_ANTS47];
+
+        for (int a = 0; a < N_ANTS47; a++) {
+            int visited[N_NODES47] = {0};
+            int cur = 0; /* Start at Central Warehouse */
+            visited[0] = 1;
+            tours[a][0] = 0;
+            double len = 0.0;
+
+            for (int step = 1; step < N_NODES47; step++) {
+                int nxt = select_next_node(cur, visited);
+                tours[a][step] = nxt;
+                visited[nxt] = 1;
+                len += dist47[cur][nxt];
+                cur = nxt;
+            }
+            tours[a][N_NODES47] = 0; /* Return to Warehouse */
+            len += dist47[cur][0];
+            tour_len[a] = len;
+
+            if (len < best_dist) {
+                best_dist = len;
+                for (int k = 0; k <= N_NODES47; k++) best_tour[k] = tours[a][k];
+            }
+        }
+
+        /* Pheromone Evaporation */
+        for (int i = 0; i < N_NODES47; i++)
+            for (int j = 0; j < N_NODES47; j++)
+                tau47[i][j] *= (1.0 - RHO47);
+
+        /* Pheromone Deposition */
+        for (int a = 0; a < N_ANTS47; a++) {
+            double dep = Q_VAL47 / tour_len[a];
+            for (int k = 0; k < N_NODES47; k++) {
+                int u = tours[a][k], v = tours[a][k + 1];
+                tau47[u][v] += dep;
+                tau47[v][u] += dep;
+            }
+        }
+
+        if (it % 10 == 0 || it == ITER47 - 1) {
+            int bars = (int)(best_dist / 10.0);
+            if (bars > 45) bars = 45;
+            printf("  Iter %3d | Best Dist: %6.2f | ", it + 1, best_dist);
+            for (int b = 0; b < bars; b++) putchar('*');
+            putchar('\n');
+        }
+    }
+
+    printf("\nOptimal Delivery Route:\n  ");
+    for (int k = 0; k <= N_NODES47; k++) {
+        if (best_tour[k] == 0) printf("Warehouse(0)");
+        else printf("C%d", best_tour[k]);
+        if (k < N_NODES47) printf(" -> ");
+    }
+    printf("\nMinimum Total Distance: %.2f units\n", best_dist);
+    return 0;
+}
+
+/*
+Question 48:
+An ambulance service needs to transport patients from a hospital to different
+emergency locations in a city. The road network consists of several intersections, and
+each road has a different travelling time.
+Develop an ACO-based route optimization system to identify the shortest-time path
+from the hospital to an emergency location.
+Requirements:
+- Represent intersections as graph nodes.
+- Assign travelling times to road connections.
+- Initialize pheromone values.
+- Calculate the probability of selecting the next intersection.
+- Implement pheromone updating.
+- Identify the minimum-time route.
+Expected output: Optimized ambulance route and estimated travelling time.
+*/
+#include <stdio.h>
+#include <stdlib.h>
+#include <math.h>
+
+#define N_INT48 8
+#define N_ANTS48 25
+#define ITER48 80
+#define ALPHA48 1.0
+#define BETA48 2.0
+#define RHO48 0.4
+#define Q48 50.0
+
+static const char *inter_names[N_INT48] = {
+    "Hospital", "Junction_1", "Junction_2", "Junction_3",
+    "Junction_4", "Junction_5", "Junction_6", "Emergency_Site"
+};
+
+static double travel_time[N_INT48][N_INT48] = {
+    {0, 4, 6, 0, 0, 0, 0, 0},
+    {4, 0, 3, 5, 7, 0, 0, 0},
+    {6, 3, 0, 2, 0, 6, 0, 0},
+    {0, 5, 2, 0, 3, 4, 0, 0},
+    {0, 7, 0, 3, 0, 2, 5, 0},
+    {0, 0, 6, 4, 2, 0, 3, 6},
+    {0, 0, 0, 0, 5, 3, 0, 2},
+    {0, 0, 0, 0, 0, 6, 2, 0}
+};
+
+static double tau48[N_INT48][N_INT48];
+
+static double rand01_48(void) {
+    return (double)rand() / (double)RAND_MAX;
+}
+
+int main(void) {
+    srand(48);
+    for (int i = 0; i < N_INT48; i++)
+        for (int j = 0; j < N_INT48; j++)
+            tau48[i][j] = (travel_time[i][j] > 0) ? 1.0 : 0.0;
+
+    int src = 0, dst = 7;
+    int best_path[N_INT48], best_len = 0;
+    double best_time = 1e9;
+
+    for (int it = 0; it < ITER48; it++) {
+        int ant_paths[N_ANTS48][N_INT48], ant_len[N_ANTS48];
+        double ant_time[N_ANTS48];
+
+        for (int a = 0; a < N_ANTS48; a++) {
+            int visited[N_INT48] = {0};
+            int cur = src, len = 0;
+            double total_t = 0.0;
+            visited[cur] = 1;
+            ant_paths[a][len++] = cur;
+
+            while (cur != dst && len < N_INT48) {
+                double probs[N_INT48], sum = 0.0;
+                for (int nb = 0; nb < N_INT48; nb++) {
+                    if (travel_time[cur][nb] > 0 && !visited[nb]) {
+                        double eta = 1.0 / travel_time[cur][nb];
+                        probs[nb] = pow(tau48[cur][nb], ALPHA48) * pow(eta, BETA48);
+                        sum += probs[nb];
+                    } else {
+                        probs[nb] = 0.0;
+                    }
+                }
+                if (sum <= 0.0) break; /* dead end */
+                double r = rand01_48() * sum, acc = 0.0;
+                int nxt = -1;
+                for (int nb = 0; nb < N_INT48; nb++) {
+                    if (probs[nb] > 0.0) {
+                        acc += probs[nb];
+                        if (acc >= r) { nxt = nb; break; }
+                    }
+                }
+                if (nxt == -1) {
+                    for (int nb = 0; nb < N_INT48; nb++)
+                        if (probs[nb] > 0.0) { nxt = nb; break; }
+                }
+                total_t += travel_time[cur][nxt];
+                cur = nxt;
+                visited[cur] = 1;
+                ant_paths[a][len++] = cur;
+            }
+
+            if (cur == dst) {
+                ant_len[a] = len;
+                ant_time[a] = total_t;
+                if (total_t < best_time) {
+                    best_time = total_t;
+                    best_len = len;
+                    for (int k = 0; k < len; k++) best_path[k] = ant_paths[a][k];
+                }
+            } else {
+                ant_len[a] = 0;
+                ant_time[a] = 1e9;
+            }
+        }
+
+        for (int i = 0; i < N_INT48; i++)
+            for (int j = 0; j < N_INT48; j++)
+                tau48[i][j] *= (1.0 - RHO48);
+
+        for (int a = 0; a < N_ANTS48; a++) {
+            if (ant_len[a] > 0) {
+                double dep = Q48 / ant_time[a];
+                for (int k = 0; k < ant_len[a] - 1; k++) {
+                    int u = ant_paths[a][k], v = ant_paths[a][k + 1];
+                    tau48[u][v] += dep;
+                    tau48[v][u] += dep;
+                }
+            }
+        }
+    }
+
+    printf("=== Q48: Ambulance Route Optimization (ACO) ===\n");
+    printf("Start: %s -> Target: %s\n\n", inter_names[src], inter_names[dst]);
+    printf("Optimized Ambulance Route: ");
+    for (int i = 0; i < best_len; i++)
+        printf("%s%s", inter_names[best_path[i]], (i + 1 < best_len) ? " -> " : "\n");
+    printf("Estimated Travelling Time: %.2f minutes\n", best_time);
+    return 0;
+}
+
+/*
+Question 49:
+A communication network consists of 10 routers connected through multiple
+communication links. Each link has a different transmission cost and delay.
+Develop an ACO-based network routing system to identify an efficient path between a
+source router and a destination router.
+Requirements:
+- Represent routers as graph nodes.
+- Define link costs and connectivity.
+- Initialize pheromone levels on network links.
+- Define heuristic information based on link cost.
+- Implement ant-based route selection.
+- Update pheromone levels based on successful paths.
+- Identify the path with minimum routing cost.
+Expected output: Optimized network path and total routing cost.
+*/
+#include <stdio.h>
+#include <stdlib.h>
+#include <math.h>
+
+#define N_R49 10
+#define N_ANTS49 30
+#define ITER49 80
+#define ALPHA49 1.0
+#define BETA49 2.0
+#define RHO49 0.4
+#define Q49 100.0
+
+static int link_cost[N_R49][N_R49] = {
+    {0, 4, 6, 0, 0, 0, 0, 0, 0, 0},
+    {4, 0, 2, 7, 5, 0, 0, 0, 0, 0},
+    {6, 2, 0, 0, 3, 8, 0, 0, 0, 0},
+    {0, 7, 0, 0, 2, 0, 6, 0, 0, 0},
+    {0, 5, 3, 2, 0, 4, 5, 7, 0, 0},
+    {0, 0, 8, 0, 4, 0, 0, 3, 6, 0},
+    {0, 0, 0, 6, 5, 0, 0, 2, 0, 5},
+    {0, 0, 0, 0, 7, 3, 2, 0, 4, 3},
+    {0, 0, 0, 0, 0, 6, 0, 4, 0, 4},
+    {0, 0, 0, 0, 0, 0, 5, 3, 4, 0}
+};
+
+static int link_delay[N_R49][N_R49] = {
+    {0, 2, 4, 0, 0, 0, 0, 0, 0, 0},
+    {2, 0, 1, 5, 3, 0, 0, 0, 0, 0},
+    {4, 1, 0, 0, 2, 6, 0, 0, 0, 0},
+    {0, 5, 0, 0, 2, 0, 4, 0, 0, 0},
+    {0, 3, 2, 2, 0, 3, 3, 5, 0, 0},
+    {0, 0, 6, 0, 3, 0, 0, 2, 4, 0},
+    {0, 0, 0, 4, 3, 0, 0, 1, 0, 4},
+    {0, 0, 0, 0, 5, 2, 1, 0, 3, 2},
+    {0, 0, 0, 0, 0, 4, 0, 3, 0, 3},
+    {0, 0, 0, 0, 0, 0, 4, 2, 3, 0}
+};
+
+static double tau49[N_R49][N_R49];
+
+static double rand01_49(void) {
+    return (double)rand() / (double)RAND_MAX;
+}
+
+int main(void) {
+    srand(49);
+    for (int i = 0; i < N_R49; i++)
+        for (int j = 0; j < N_R49; j++)
+            tau49[i][j] = (link_cost[i][j] > 0) ? 1.0 : 0.0;
+
+    int src = 0, dst = 9;
+    int best_path[N_R49], best_len = 0, best_cost = 999999, best_delay = 0;
+
+    for (int it = 0; it < ITER49; it++) {
+        int paths[N_ANTS49][N_R49], plen[N_ANTS49];
+        int pcost[N_ANTS49];
+
+        for (int a = 0; a < N_ANTS49; a++) {
+            int vis[N_R49] = {0}, cur = src, len = 0, csum = 0, dsum = 0;
+            vis[cur] = 1;
+            paths[a][len++] = cur;
+
+            while (cur != dst && len < N_R49) {
+                double probs[N_R49], sum = 0.0;
+                for (int nb = 0; nb < N_R49; nb++) {
+                    if (link_cost[cur][nb] > 0 && !vis[nb]) {
+                        double eta = 1.0 / (double)link_cost[cur][nb];
+                        probs[nb] = pow(tau49[cur][nb], ALPHA49) * pow(eta, BETA49);
+                        sum += probs[nb];
+                    } else {
+                        probs[nb] = 0.0;
+                    }
+                }
+                if (sum <= 0.0) break;
+                double r = rand01_49() * sum, acc = 0.0;
+                int nxt = -1;
+                for (int nb = 0; nb < N_R49; nb++) {
+                    if (probs[nb] > 0.0) {
+                        acc += probs[nb];
+                        if (acc >= r) { nxt = nb; break; }
+                    }
+                }
+                if (nxt == -1) {
+                    for (int nb = 0; nb < N_R49; nb++)
+                        if (probs[nb] > 0.0) { nxt = nb; break; }
+                }
+                csum += link_cost[cur][nxt];
+                dsum += link_delay[cur][nxt];
+                cur = nxt;
+                vis[cur] = 1;
+                paths[a][len++] = cur;
+            }
+
+            if (cur == dst) {
+                plen[a] = len; pcost[a] = csum;
+                if (csum < best_cost) {
+                    best_cost = csum; best_delay = dsum; best_len = len;
+                    for (int k = 0; k < len; k++) best_path[k] = paths[a][k];
+                }
+            } else {
+                plen[a] = 0; pcost[a] = 999999;
+            }
+        }
+
+        for (int i = 0; i < N_R49; i++)
+            for (int j = 0; j < N_R49; j++)
+                tau49[i][j] *= (1.0 - RHO49);
+
+        for (int a = 0; a < N_ANTS49; a++) {
+            if (plen[a] > 0) {
+                double dep = Q49 / (double)pcost[a];
+                for (int k = 0; k < plen[a] - 1; k++) {
+                    int u = paths[a][k], v = paths[a][k + 1];
+                    tau49[u][v] += dep;
+                    tau49[v][u] += dep;
+                }
+            }
+        }
+    }
+
+    printf("=== Q49: ACO-Based Network Routing System ===\n");
+    printf("Source: R%d -> Destination: R%d\n\n", src, dst);
+    printf("Optimized Network Path: ");
+    for (int i = 0; i < best_len; i++)
+        printf("R%d%s", best_path[i], (i + 1 < best_len) ? " -> " : "\n");
+    printf("Minimum Total Routing Cost: %d (Total Link Delay: %d ms)\n", best_cost, best_delay);
+    return 0;
+}
+
+/*
+Question 50:
+A tourist wants to visit eight tourist attractions in a city, starting and ending at the hotel.
+The distances between tourist locations are different.
+Develop an ACO-based tourist route recommendation system to minimize the total
+travelling distance.
+Requirements:
+- Represent tourist locations as graph nodes.
+- Define a distance matrix.
+- Implement pheromone-based route selection.
+- Apply pheromone evaporation and deposition.
+- Find the shortest visiting sequence.
+- Display the optimized tourist itinerary.
+Expected output: Shortest tourist route and total distance.
+*/
+#include <stdio.h>
+#include <stdlib.h>
+#include <math.h>
+
+#define N_PLACES 9 /* 0=Hotel, 1..8=Tourist Attractions */
+#define N_ANTS50 20
+#define ITER50 100
+#define ALPHA50 1.0
+#define BETA50 2.5
+#define RHO50 0.5
+#define Q50 100.0
+
+static const char *place_names[N_PLACES] = {
+    "Hotel", "Museum", "Botanical_Garden", "Old_Fort", "Art_Gallery",
+    "City_Lake", "Cathedral", "Science_Park", "Central_Bazaar"
+};
+
+static double dist50[N_PLACES][N_PLACES] = {
+    { 0, 4.2, 6.5, 8.0, 3.5, 7.2, 5.1, 9.0, 2.8},
+    {4.2, 0, 3.0, 5.5, 2.1, 6.0, 4.4, 7.5, 3.8},
+    {6.5, 3.0, 0, 4.1, 4.8, 3.2, 5.9, 5.0, 6.1},
+    {8.0, 5.5, 4.1, 0, 6.3, 2.9, 4.7, 3.5, 7.0},
+    {3.5, 2.1, 4.8, 6.3, 0, 5.4, 3.1, 6.8, 2.4},
+    {7.2, 6.0, 3.2, 2.9, 5.4, 0, 4.0, 2.6, 6.5},
+    {5.1, 4.4, 5.9, 4.7, 3.1, 4.0, 0, 5.2, 3.3},
+    {9.0, 7.5, 5.0, 3.5, 6.8, 2.6, 5.2, 0, 7.8},
+    {2.8, 3.8, 6.1, 7.0, 2.4, 6.5, 3.3, 7.8, 0}
+};
+
+static double tau50[N_PLACES][N_PLACES];
+
+static double rand01_50(void) {
+    return (double)rand() / (double)RAND_MAX;
+}
+
+int main(void) {
+    srand(50);
+    for (int i = 0; i < N_PLACES; i++)
+        for (int j = 0; j < N_PLACES; j++)
+            tau50[i][j] = (i == j) ? 0.0 : 1.0;
+
+    int best_seq[N_PLACES + 1];
+    double best_dist = 1e18;
+
+    for (int it = 0; it < ITER50; it++) {
+        int tours[N_ANTS50][N_PLACES + 1];
+        double tlen[N_ANTS50];
+
+        for (int a = 0; a < N_ANTS50; a++) {
+            int vis[N_PLACES] = {0}, cur = 0;
+            vis[0] = 1;
+            tours[a][0] = 0;
+            double dsum = 0.0;
+
+            for (int step = 1; step < N_PLACES; step++) {
+                double probs[N_PLACES], sum = 0.0;
+                for (int j = 0; j < N_PLACES; j++) {
+                    if (!vis[j]) {
+                        double eta = 1.0 / (dist50[cur][j] + 1e-6);
+                        probs[j] = pow(tau50[cur][j], ALPHA50) * pow(eta, BETA50);
+                        sum += probs[j];
+                    } else {
+                        probs[j] = 0.0;
+                    }
+                }
+                double r = rand01_50() * sum, acc = 0.0;
+                int nxt = -1;
+                for (int j = 0; j < N_PLACES; j++) {
+                    if (probs[j] > 0.0) {
+                        acc += probs[j];
+                        if (acc >= r) { nxt = j; break; }
+                    }
+                }
+                if (nxt == -1) {
+                    for (int j = 0; j < N_PLACES; j++)
+                        if (!vis[j]) { nxt = j; break; }
+                }
+                dsum += dist50[cur][nxt];
+                cur = nxt;
+                vis[cur] = 1;
+                tours[a][step] = cur;
+            }
+            tours[a][N_PLACES] = 0;
+            dsum += dist50[cur][0];
+            tlen[a] = dsum;
+
+            if (dsum < best_dist) {
+                best_dist = dsum;
+                for (int k = 0; k <= N_PLACES; k++) best_seq[k] = tours[a][k];
+            }
+        }
+
+        for (int i = 0; i < N_PLACES; i++)
+            for (int j = 0; j < N_PLACES; j++)
+                tau50[i][j] *= (1.0 - RHO50);
+
+        for (int a = 0; a < N_ANTS50; a++) {
+            double dep = Q50 / tlen[a];
+            for (int k = 0; k < N_PLACES; k++) {
+                int u = tours[a][k], v = tours[a][k + 1];
+                tau50[u][v] += dep;
+                tau50[v][u] += dep;
+            }
+        }
+    }
+
+    printf("=== Q50: Tourist Route Recommendation System (ACO) ===\n\n");
+    printf("Optimized Tourist Itinerary:\n");
+    for (int k = 0; k < N_PLACES; k++) {
+        int u = best_seq[k], v = best_seq[k + 1];
+        printf("  Stop %d -> %d: %-18s -> %-18s (%.1f km)\n",
+               k + 1, k + 2, place_names[u], place_names[v], dist50[u][v]);
+    }
+    printf("\nShortest Total Travelling Distance: %.2f km\n", best_dist);
+    return 0;
+}
+
+/*
+Question 51:
+A manufacturing company has five machines and ten production jobs. Each job
+requires processing on specific machines, and the objective is to minimize the total
+production time.
+Develop an ACO-based scheduling system to identify an efficient sequence of jobs.
+Requirements:
+- Represent jobs as nodes.
+- Define processing times and job dependencies.
+- Initialize pheromone values.
+- Define heuristic information based on processing time.
+- Implement ant-based job sequence construction.
+- Apply pheromone updating.
+- Identify the sequence with minimum completion time.
+Expected output: Optimized job sequence and minimum production time.
+*/
+#include <stdio.h>
+#include <stdlib.h>
+#include <math.h>
+
+#define N_JOBS 10
+#define N_MACH 5
+#define N_ANTS51 25
+#define ITER51 80
+#define ALPHA51 1.0
+#define BETA51 2.0
+#define RHO51 0.4
+#define Q51 200.0
+
+/* Processing time of each job [0..9] on each of the 5 machines [0..4] (0 = not needed) */
+static int proc_time[N_JOBS][N_MACH] = {
+    {4, 3, 0, 5, 2},
+    {2, 6, 4, 0, 3},
+    {5, 0, 3, 4, 2},
+    {3, 4, 5, 2, 0},
+    {0, 5, 2, 6, 4},
+    {6, 2, 3, 0, 5},
+    {3, 0, 6, 3, 2},
+    {4, 5, 0, 4, 3},
+    {2, 3, 4, 5, 0},
+    {5, 4, 2, 0, 6}
+};
+
+/* Precedence dependency matrix: dep[i][j] = 1 means job i must precede job j */
+static int dep[N_JOBS][N_JOBS] = {
+    {0,0,1,0,0,0,0,0,0,0},
+    {0,0,0,1,0,0,0,0,0,0},
+    {0,0,0,0,1,0,0,0,0,0},
+    {0,0,0,0,0,1,0,0,0,0},
+    {0,0,0,0,0,0,0,1,0,0},
+    {0,0,0,0,0,0,1,0,0,0},
+    {0,0,0,0,0,0,0,0,1,0},
+    {0,0,0,0,0,0,0,0,0,1},
+    {0,0,0,0,0,0,0,0,0,0},
+    {0,0,0,0,0,0,0,0,0,0}
+};
+
+static double tau51[N_JOBS + 1][N_JOBS]; /* tau[prev+1][next], index 0 is virtual start */
+static int job_total_time[N_JOBS];
+
+static double rand01_51(void) {
+    return (double)rand() / (double)RAND_MAX;
+}
+
+static int deps_satisfied(int job, const int done[N_JOBS]) {
+    for (int i = 0; i < N_JOBS; i++)
+        if (dep[i][job] && !done[i]) return 0;
+    return 1;
+}
+
+static int compute_makespan(const int seq[N_JOBS]) {
+    int mach_free[N_MACH] = {0};
+    int job_end[N_JOBS] = {0};
+
+    for (int idx = 0; idx < N_JOBS; idx++) {
+        int j = seq[idx];
+        int ready = 0;
+        for (int p = 0; p < N_JOBS; p++)
+            if (dep[p][j] && job_end[p] > ready) ready = job_end[p];
+
+        int cur_t = ready;
+        for (int m = 0; m < N_MACH; m++) {
+            if (proc_time[j][m] > 0) {
+                int start = (cur_t > mach_free[m]) ? cur_t : mach_free[m];
+                cur_t = start + proc_time[j][m];
+                mach_free[m] = cur_t;
+            }
+        }
+        job_end[j] = cur_t;
+    }
+
+    int makespan = 0;
+    for (int m = 0; m < N_MACH; m++)
+        if (mach_free[m] > makespan) makespan = mach_free[m];
+    return makespan;
+}
+
+int main(void) {
+    srand(51);
+    for (int j = 0; j < N_JOBS; j++) {
+        job_total_time[j] = 0;
+        for (int m = 0; m < N_MACH; m++) job_total_time[j] += proc_time[j][m];
+    }
+    for (int i = 0; i <= N_JOBS; i++)
+        for (int j = 0; j < N_JOBS; j++)
+            tau51[i][j] = 1.0;
+
+    int best_seq[N_JOBS];
+    int best_makespan = 999999;
+
+    for (int it = 0; it < ITER51; it++) {
+        int seqs[N_ANTS51][N_JOBS];
+        int spans[N_ANTS51];
+
+        for (int a = 0; a < N_ANTS51; a++) {
+            int done[N_JOBS] = {0};
+            int prev = -1;
+            for (int step = 0; step < N_JOBS; step++) {
+                double probs[N_JOBS], sum = 0.0;
+                for (int j = 0; j < N_JOBS; j++) {
+                    if (!done[j] && deps_satisfied(j, done)) {
+                        double eta = 1.0 / (double)job_total_time[j];
+                        probs[j] = pow(tau51[prev + 1][j], ALPHA51) * pow(eta, BETA51);
+                        sum += probs[j];
+                    } else {
+                        probs[j] = 0.0;
+                    }
+                }
+                double r = rand01_51() * sum, acc = 0.0;
+                int chosen = -1;
+                for (int j = 0; j < N_JOBS; j++) {
+                    if (probs[j] > 0.0) {
+                        acc += probs[j];
+                        if (acc >= r) { chosen = j; break; }
+                    }
+                }
+                if (chosen == -1) {
+                    for (int j = 0; j < N_JOBS; j++)
+                        if (!done[j] && deps_satisfied(j, done)) { chosen = j; break; }
+                }
+                seqs[a][step] = chosen;
+                done[chosen] = 1;
+                prev = chosen;
+            }
+            spans[a] = compute_makespan(seqs[a]);
+            if (spans[a] < best_makespan) {
+                best_makespan = spans[a];
+                for (int k = 0; k < N_JOBS; k++) best_seq[k] = seqs[a][k];
+            }
+        }
+
+        for (int i = 0; i <= N_JOBS; i++)
+            for (int j = 0; j < N_JOBS; j++)
+                tau51[i][j] *= (1.0 - RHO51);
+
+        for (int a = 0; a < N_ANTS51; a++) {
+            double dep_val = Q51 / (double)spans[a];
+            int prev = -1;
+            for (int k = 0; k < N_JOBS; k++) {
+                int j = seqs[a][k];
+                tau51[prev + 1][j] += dep_val;
+                prev = j;
+            }
+        }
+    }
+
+    printf("=== Q51: ACO-Based Production Job Scheduling (5 Machines, 10 Jobs) ===\n\n");
+    printf("Optimized Job Sequence: ");
+    for (int i = 0; i < N_JOBS; i++)
+        printf("J%d%s", best_seq[i] + 1, (i + 1 < N_JOBS) ? " -> " : "\n");
+    printf("Minimum Total Production Time (Makespan): %d time units\n", best_makespan);
+    return 0;
+}
+
+/*
+Question 56:
+A medical imaging application needs to segment an image into multiple regions based
+on pixel intensity.
+Develop an ACO-based image segmentation system to identify suitable intensity
+thresholds.
+Requirements:
+- Represent candidate threshold combinations as solutions.
+- Define fitness using segmentation quality.
+- Allow ants to construct threshold combinations.
+- Update pheromone values based on segmentation performance.
+- Display the original and segmented images.
+- Compare segmentation results.
+Expected output: Segmented image with optimized threshold values.
+*/
+#include <stdio.h>
+#include <stdlib.h>
+#include <math.h>
+
+#define H56 12
+#define W56 12
+#define N_BINS 51 /* Threshold candidates: 5, 10, 15, ..., 255 */
+#define N_ANTS56 25
+#define ITER56 60
+#define RHO56 0.35
+
+static int scan56[H56][W56] = {
+    { 22,  26,  24,  28,  30,  25,  23,  27,  29,  24,  26,  25},
+    { 25,  31, 112, 118, 122, 126, 120, 115, 110,  30,  27,  28},
+    { 27, 114, 120, 124, 128, 130, 125, 121, 116, 112,  29,  24},
+    { 24, 116, 123, 129, 206, 214, 210, 126, 122, 118,  31,  26},
+    { 28, 120, 126, 208, 220, 228, 218, 211, 124, 119,  28,  25},
+    { 30, 122, 127, 212, 224, 232, 222, 212, 125, 115,  30,  27},
+    { 26, 118, 124, 204, 216, 221, 214, 205, 122, 114,  27,  26},
+    { 29, 115, 121, 128, 201, 208, 202, 127, 120, 112,  29,  24},
+    { 27, 112, 118, 123, 126, 128, 124, 119, 115, 110,  25,  28},
+    { 23,  28, 110, 115, 119, 122, 117, 114, 111,  31,  26,  27},
+    { 28,  25,  30,  32,  28,  26,  29,  27,  25,  24,  28,  26},
+    { 24,  26,  27,  23,  25,  29,  28,  24,  26,  27,  23,  25}
+};
+
+static double hist56[256], mu_T56 = 0.0;
+static double tau_t1[N_BINS], tau_t2[N_BINS];
+
+static double rand01_56(void) {
+    return (double)rand() / (double)RAND_MAX;
+}
+
+static void init_hist56(void) {
+    for (int i = 0; i < 256; i++) hist56[i] = 0.0;
+    int total = H56 * W56;
+    for (int r = 0; r < H56; r++)
+        for (int c = 0; c < W56; c++)
+            hist56[scan56[r][c]] += 1.0 / total;
+    mu_T56 = 0.0;
+    for (int i = 0; i < 256; i++) mu_T56 += i * hist56[i];
+}
+
+static double otsu_quality(int t1, int t2) {
+    if (t1 >= t2 - 5 || t1 < 5 || t2 > 250) return 0.0;
+    double w[3] = {0}, m[3] = {0};
+    for (int i = 0; i <= t1; i++) { w[0] += hist56[i]; m[0] += i * hist56[i]; }
+    for (int i = t1 + 1; i <= t2; i++) { w[1] += hist56[i]; m[1] += i * hist56[i]; }
+    for (int i = t2 + 1; i < 256; i++) { w[2] += hist56[i]; m[2] += i * hist56[i]; }
+    if (w[0] < 1e-6 || w[1] < 1e-6 || w[2] < 1e-6) return 0.0;
+    double var = 0.0;
+    for (int k = 0; k < 3; k++) {
+        double diff = (m[k] / w[k]) - mu_T56;
+        var += w[k] * diff * diff;
+    }
+    return var;
+}
+
+static int sample_bin(const double tau[], int min_idx, int max_idx) {
+    double sum = 0.0;
+    for (int i = min_idx; i <= max_idx; i++) sum += tau[i];
+    if (sum <= 0.0) return min_idx;
+    double r = rand01_56() * sum, acc = 0.0;
+    for (int i = min_idx; i <= max_idx; i++) {
+        acc += tau[i];
+        if (acc >= r) return i;
+    }
+    return max_idx;
+}
+
+int main(void) {
+    srand(56);
+    init_hist56();
+    for (int i = 0; i < N_BINS; i++) { tau_t1[i] = 1.0; tau_t2[i] = 1.0; }
+
+    int best_t1 = 85, best_t2 = 170;
+    double best_q = otsu_quality(best_t1, best_t2);
+    double baseline_q = best_q;
+
+    for (int it = 0; it < ITER56; it++) {
+        int ant_b1[N_ANTS56], ant_b2[N_ANTS56];
+        double ant_q[N_ANTS56];
+
+        for (int a = 0; a < N_ANTS56; a++) {
+            int b1 = sample_bin(tau_t1, 1, N_BINS - 5);
+            int b2 = sample_bin(tau_t2, b1 + 2, N_BINS - 2);
+            int t1 = b1 * 5, t2 = b2 * 5;
+            double q = otsu_quality(t1, t2);
+            ant_b1[a] = b1; ant_b2[a] = b2; ant_q[a] = q;
+            if (q > best_q) { best_q = q; best_t1 = t1; best_t2 = t2; }
+        }
+
+        for (int i = 0; i < N_BINS; i++) {
+            tau_t1[i] *= (1.0 - RHO56);
+            tau_t2[i] *= (1.0 - RHO56);
+        }
+        for (int a = 0; a < N_ANTS56; a++) {
+            double dep = ant_q[a] / 1000.0;
+            tau_t1[ant_b1[a]] += dep;
+            tau_t2[ant_b2[a]] += dep;
+        }
+    }
+
+    printf("=== Q56: ACO-Based Medical Image Segmentation ===\n\n");
+    printf("Baseline Uniform Thresholds (85, 170) -> Otsu Quality: %.2f\n", baseline_q);
+    printf("ACO Optimal Thresholds      (%d, %d) -> Otsu Quality: %.2f\n\n", best_t1, best_t2, best_q);
+
+    printf("Original Grayscale Image (12x12):\n");
+    for (int r = 0; r < H56; r++) {
+        printf("  ");
+        for (int c = 0; c < W56; c++) printf("%3d ", scan56[r][c]);
+        printf("\n");
+    }
+
+    int reg[3] = {0};
+    printf("\nSegmented Image ('.'=Background, '+'=Soft Tissue, '#'=Target):\n");
+    for (int r = 0; r < H56; r++) {
+        printf("  ");
+        for (int c = 0; c < W56; c++) {
+            int p = scan56[r][c];
+            if (p <= best_t1) { printf(". "); reg[0]++; }
+            else if (p <= best_t2) { printf("+ "); reg[1]++; }
+            else { printf("# "); reg[2]++; }
+        }
+        printf("\n");
+    }
+    printf("\nRegion Pixel Counts: Background=%d, Soft Tissue=%d, Target=%d\n",
+           reg[0], reg[1], reg[2]);
+    return 0;
+}
+
+/*
+Question 57:
+A telecom company wants to install communication towers in a city to provide
+maximum geographical coverage at minimum installation cost.
+Develop an ACO-based tower placement system.
+Requirements:
+- Represent possible tower locations as nodes.
+- Define coverage areas and installation costs.
+- Define fitness based on coverage and cost.
+- Apply pheromone-based solution construction.
+- Update pheromone values based on solution quality.
+- Identify suitable tower locations.
+Expected output: Optimized tower placement and coverage percentage.
+*/
+#include <stdio.h>
+#include <stdlib.h>
+#include <math.h>
+
+#define N_TOWERS 10
+#define N_ZONES 16
+#define N_ANTS57 25
+#define ITER57 80
+#define RHO57 0.35
+
+/* Tower installation cost (in $1000s) */
+static int tower_cost[N_TOWERS] = {45, 55, 40, 60, 50, 35, 65, 48, 42, 52};
+
+/* Bitmask of which of the 16 city zones each tower covers */
+static unsigned int tower_cov[N_TOWERS] = {
+    0x001F, /* T1: zones 0..4 */
+    0x03E0, /* T2: zones 5..9 */
+    0x1C00, /* T3: zones 10..12 */
+    0xE000, /* T4: zones 13..15 */
+    0x0F0F, /* T5: zones 0..3, 8..11 */
+    0x00F0, /* T6: zones 4..7 */
+    0xF0F0, /* T7: zones 4..7, 12..15 */
+    0x3333, /* T8: checkerboard */
+    0x0660, /* T9: central zones */
+    0xCCCC  /* T10: outer right zones */
+};
+
+static double tau57[N_TOWERS];
+
+static double rand01_57(void) {
+    return (double)rand() / (double)RAND_MAX;
+}
+
+static int popcount16(unsigned int m) {
+    int c = 0;
+    for (int i = 0; i < N_ZONES; i++)
+        if (m & (1U << i)) c++;
+    return c;
+}
+
+int main(void) {
+    srand(57);
+    for (int i = 0; i < N_TOWERS; i++) tau57[i] = 1.0;
+
+    int best_sel[N_TOWERS] = {0}, best_cost = 999999, best_cov = 0;
+    double best_fit = -1e9;
+
+    for (int it = 0; it < ITER57; it++) {
+        int ant_sel[N_ANTS57][N_TOWERS];
+        double ant_fit[N_ANTS57];
+
+        for (int a = 0; a < N_ANTS57; a++) {
+            for (int i = 0; i < N_TOWERS; i++) ant_sel[a][i] = 0;
+            unsigned int covered = 0;
+            int cost = 0;
+
+            /* Construct tower subset greedily with pheromone + new-coverage/cost heuristic */
+            for (int step = 0; step < N_TOWERS; step++) {
+                double probs[N_TOWERS], sum = 0.0;
+                for (int t = 0; t < N_TOWERS; t++) {
+                    if (!ant_sel[a][t]) {
+                        int gain = popcount16(tower_cov[t] & ~covered);
+                        if (gain > 0) {
+                            double eta = (double)gain / (double)tower_cost[t];
+                            probs[t] = tau57[t] * (eta * 100.0);
+                            sum += probs[t];
+                        } else {
+                            probs[t] = 0.0;
+                        }
+                    } else {
+                        probs[t] = 0.0;
+                    }
+                }
+                if (sum <= 0.0) break; /* 100% covered */
+                double r = rand01_57() * sum, acc = 0.0;
+                int chosen = -1;
+                for (int t = 0; t < N_TOWERS; t++) {
+                    if (probs[t] > 0.0) {
+                        acc += probs[t];
+                        if (acc >= r) { chosen = t; break; }
+                    }
+                }
+                if (chosen == -1) break;
+                ant_sel[a][chosen] = 1;
+                covered |= tower_cov[chosen];
+                cost += tower_cost[chosen];
+                if (popcount16(covered) == N_ZONES) break;
+            }
+
+            int cov_cnt = popcount16(covered);
+            double cov_pct = 100.0 * cov_cnt / N_ZONES;
+            double fit = cov_pct * 2.0 - 0.5 * cost;
+            ant_fit[a] = fit;
+
+            if (fit > best_fit) {
+                best_fit = fit;
+                best_cost = cost;
+                best_cov = cov_cnt;
+                for (int i = 0; i < N_TOWERS; i++) best_sel[i] = ant_sel[a][i];
+            }
+        }
+
+        for (int i = 0; i < N_TOWERS; i++) tau57[i] *= (1.0 - RHO57);
+        for (int a = 0; a < N_ANTS57; a++) {
+            if (ant_fit[a] > 0.0) {
+                double dep = ant_fit[a] / 100.0;
+                for (int i = 0; i < N_TOWERS; i++)
+                    if (ant_sel[a][i]) tau57[i] += dep;
+            }
+        }
+    }
+
+    printf("=== Q57: ACO-Based Telecom Tower Placement ===\n\n");
+    printf("Selected Tower Locations:\n");
+    for (int i = 0; i < N_TOWERS; i++) {
+        if (best_sel[i]) {
+            printf("  Tower T%-2d | Cost: $%dk | Zones Covered: ", i + 1, tower_cost[i]);
+            for (int z = 0; z < N_ZONES; z++)
+                if (tower_cov[i] & (1U << z)) printf("Z%d ", z + 1);
+            printf("\n");
+        }
+    }
+    printf("\nTotal Installation Cost: $%dk\n", best_cost);
+    printf("Geographical Coverage  : %d/%d zones (%.1f%%)\n",
+           best_cov, N_ZONES, 100.0 * best_cov / N_ZONES);
+    return 0;
+}
+
+/*
+Question 58:
+A university needs to schedule examinations for multiple subjects across available
+time slots. Some subjects have common students and cannot be conducted
+simultaneously.
+Develop an ACO-based examination timetable optimization system.
+Requirements:
+- Represent subjects and available time slots.
+- Allow ants to construct candidate timetables.
+- Define a fitness function based on examination conflicts.
+- Penalize simultaneous examinations for subjects having common students.
+- Apply pheromone updating.
+- Generate a timetable with minimum conflicts.
+Expected output: Optimized examination timetable.
+*/
+#include <stdio.h>
+#include <stdlib.h>
+#include <math.h>
+
+#define N_SUB58 10
+#define N_SLOTS58 5
+#define N_ANTS58 30
+#define ITER58 100
+#define RHO58 0.35
+
+static const char *sub58[N_SUB58] = {
+    "AI", "CN", "DBMS", "OS", "ML", "DSA", "SE", "TOC", "Cloud", "CyberSec"
+};
+
+static int conf58[N_SUB58][N_SUB58] = {
+    {0,1,1,0,1,0,0,0,0,0},
+    {1,0,0,1,0,1,0,0,1,0},
+    {1,0,0,1,1,1,1,0,0,0},
+    {0,1,1,0,0,1,0,1,0,0},
+    {1,0,1,0,0,0,1,0,1,1},
+    {0,1,1,1,0,0,1,1,0,0},
+    {0,0,1,0,1,1,0,0,1,0},
+    {0,0,0,1,0,1,0,0,0,1},
+    {0,1,0,0,1,0,1,0,0,1},
+    {0,0,0,0,1,0,0,1,1,0}
+};
+
+static double tau58[N_SUB58][N_SLOTS58];
+
+static double rand01_58(void) {
+    return (double)rand() / (double)RAND_MAX;
+}
+
+static int count_conflicts58(const int tt[N_SUB58]) {
+    int c = 0;
+    for (int i = 0; i < N_SUB58; i++)
+        for (int j = i + 1; j < N_SUB58; j++)
+            if (conf58[i][j] && tt[i] == tt[j]) c++;
+    return c;
+}
+
+int main(void) {
+    srand(58);
+    for (int s = 0; s < N_SUB58; s++)
+        for (int sl = 0; sl < N_SLOTS58; sl++)
+            tau58[s][sl] = 1.0;
+
+    int best_tt[N_SUB58], best_conf = 999999;
+
+    for (int it = 0; it < ITER58; it++) {
+        int ant_tt[N_ANTS58][N_SUB58];
+        int ant_conf[N_ANTS58];
+
+        for (int a = 0; a < N_ANTS58; a++) {
+            for (int s = 0; s < N_SUB58; s++) {
+                double probs[N_SLOTS58], sum = 0.0;
+                for (int sl = 0; sl < N_SLOTS58; sl++) {
+                    int local_conf = 0;
+                    for (int prev = 0; prev < s; prev++)
+                        if (conf58[s][prev] && ant_tt[a][prev] == sl) local_conf++;
+                    double eta = 1.0 / (1.0 + 5.0 * local_conf);
+                    probs[sl] = tau58[s][sl] * pow(eta, 2.5);
+                    sum += probs[sl];
+                }
+                double r = rand01_58() * sum, acc = 0.0;
+                int chosen = N_SLOTS58 - 1;
+                for (int sl = 0; sl < N_SLOTS58; sl++) {
+                    acc += probs[sl];
+                    if (acc >= r) { chosen = sl; break; }
+                }
+                ant_tt[a][s] = chosen;
+            }
+            ant_conf[a] = count_conflicts58(ant_tt[a]);
+            if (ant_conf[a] < best_conf) {
+                best_conf = ant_conf[a];
+                for (int s = 0; s < N_SUB58; s++) best_tt[s] = ant_tt[a][s];
+            }
+        }
+
+        for (int s = 0; s < N_SUB58; s++)
+            for (int sl = 0; sl < N_SLOTS58; sl++)
+                tau58[s][sl] *= (1.0 - RHO58);
+
+        for (int a = 0; a < N_ANTS58; a++) {
+            double dep = 10.0 / (1.0 + 5.0 * ant_conf[a]);
+            for (int s = 0; s < N_SUB58; s++)
+                tau58[s][ant_tt[a][s]] += dep;
+        }
+    }
+
+    printf("=== Q58: ACO-Based Examination Timetable Optimization ===\n");
+    printf("Minimum Simultaneous Conflicts: %d\n\n", best_conf);
+    for (int sl = 0; sl < N_SLOTS58; sl++) {
+        printf("  Time Slot %d: ", sl + 1);
+        int any = 0;
+        for (int s = 0; s < N_SUB58; s++) {
+            if (best_tt[s] == sl) {
+                printf("%s ", sub58[s]);
+                any = 1;
+            }
+        }
+        if (!any) printf("(Empty)");
+        printf("\n");
+    }
+    return 0;
+}
+
+/*
+Question 59:
+Real-world scenario: An autonomous robot must transport a package from a storage
+location to a dispatch station while avoiding obstacles.
+Problem statement
+A warehouse is represented as a 6 x 6 grid.
+- 0 represents a free cell.
+- 1 represents an obstacle.
+- S represents the starting position.
+- G represents the goal position.
+The robot can move in four directions: up, down, left and right.
+Implement a A* search-based navigation system to find a path from S to G.
+*/
+#include <stdio.h>
+#include <stdlib.h>
+
+#define GRID_N 6
+#define INF59 999999
+
+typedef struct {
+    int r, c;
+} Point;
+
+static int manhattan(int r1, int c1, int r2, int c2) {
+    return abs(r1 - r2) + abs(c1 - c2);
+}
+
+int main(void) {
+    char grid[GRID_N][GRID_N] = {
+        {'S', '0', '1', '0', '0', '0'},
+        {'0', '0', '1', '0', '1', '0'},
+        {'1', '0', '0', '0', '1', '0'},
+        {'0', '0', '1', '1', '0', '0'},
+        {'0', '1', '0', '0', '0', '1'},
+        {'0', '0', '0', '1', '0', 'G'}
+    };
+
+    int sr = 0, sc = 0, gr = 0, gc = 0;
+    for (int r = 0; r < GRID_N; r++) {
+        for (int c = 0; c < GRID_N; c++) {
+            if (grid[r][c] == 'S') { sr = r; sc = c; }
+            if (grid[r][c] == 'G') { gr = r; gc = c; }
+        }
+    }
+
+    int g[GRID_N][GRID_N], f[GRID_N][GRID_N];
+    int in_open[GRID_N][GRID_N], in_closed[GRID_N][GRID_N];
+    Point parent[GRID_N][GRID_N];
+
+    for (int r = 0; r < GRID_N; r++) {
+        for (int c = 0; c < GRID_N; c++) {
+            g[r][c] = INF59;
+            f[r][c] = INF59;
+            in_open[r][c] = 0;
+            in_closed[r][c] = 0;
+            parent[r][c].r = -1;
+            parent[r][c].c = -1;
+        }
+    }
+
+    g[sr][sc] = 0;
+    f[sr][sc] = manhattan(sr, sc, gr, gc);
+    in_open[sr][sc] = 1;
+
+    int dr[4] = {-1, 1, 0, 0}; /* up, down, left, right */
+    int dc[4] = {0, 0, -1, 1};
+    int found = 0;
+
+    while (1) {
+        int cr = -1, cc = -1, best_f = INF59;
+        for (int r = 0; r < GRID_N; r++) {
+            for (int c = 0; c < GRID_N; c++) {
+                if (in_open[r][c] && f[r][c] < best_f) {
+                    best_f = f[r][c];
+                    cr = r; cc = c;
+                }
+            }
+        }
+        if (cr == -1) break;
+
+        in_open[cr][cc] = 0;
+        in_closed[cr][cc] = 1;
+        if (cr == gr && cc == gc) { found = 1; break; }
+
+        for (int d = 0; d < 4; d++) {
+            int nr = cr + dr[d], nc = cc + dc[d];
+            if (nr < 0 || nr >= GRID_N || nc < 0 || nc >= GRID_N) continue;
+            if (grid[nr][nc] == '1' || in_closed[nr][nc]) continue;
+
+            int tg = g[cr][cc] + 1;
+            if (!in_open[nr][nc] || tg < g[nr][nc]) {
+                parent[nr][nc].r = cr;
+                parent[nr][nc].c = cc;
+                g[nr][nc] = tg;
+                f[nr][nc] = tg + manhattan(nr, nc, gr, gc);
+                in_open[nr][nc] = 1;
+            }
+        }
+    }
+
+    printf("=== Q59: 6x6 Warehouse Robot Navigation (A* Search) ===\n\n");
+    printf("Initial Warehouse Grid ('0'=Free, '1'=Obstacle, 'S'=Start, 'G'=Goal):\n");
+    for (int r = 0; r < GRID_N; r++) {
+        printf("  ");
+        for (int c = 0; c < GRID_N; c++) printf("%c ", grid[r][c]);
+        printf("\n");
+    }
+
+    if (found) {
+        Point path[GRID_N * GRID_N];
+        int plen = 0;
+        int r = gr, c = gc;
+        while (r != -1 && c != -1) {
+            path[plen].r = r;
+            path[plen].c = c;
+            plen++;
+            int pr = parent[r][c].r, pc = parent[r][c].c;
+            r = pr; c = pc;
+        }
+
+        printf("\nOptimal Path (%d steps):\n  ", plen - 1);
+        for (int i = plen - 1; i >= 0; i--) {
+            printf("(%d,%d)%s", path[i].r, path[i].c, (i > 0) ? " -> " : "\n");
+            if (grid[path[i].r][path[i].c] == '0')
+                grid[path[i].r][path[i].c] = '*';
+        }
+
+        printf("\nWarehouse Grid with A* Path ('*'):\n");
+        for (int r2 = 0; r2 < GRID_N; r2++) {
+            printf("  ");
+            for (int c2 = 0; c2 < GRID_N; c2++) printf("%c ", grid[r2][c2]);
+            printf("\n");
+        }
+    } else {
+        printf("\nNo collision-free path found from S to G.\n");
+    }
+    return 0;
+}
